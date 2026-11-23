@@ -5,7 +5,26 @@ import type { Session, User } from '@supabase/supabase-js';
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, use, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import * as Linking from 'expo-linking';
+import { Platform } from 'react-native';
+import { authStorage } from '@/lib/auth-storage';
+import { parseRecoveryLink } from '@/utils/recovery-link';
 import { supabase } from '@/lib/supabase';
+
+const RECOVERY_KEY = 'oasis.password-recovery-user';
+const INVALID_LINK = 'This reset link is invalid or expired. Request a new link.';
+
+// This marker only restores the recovery screen after a refresh.
+// Supabase still verifies the session and authorizes the password change.
+function readRecoveryUser(): string | null {
+  try { return authStorage?.getItem(RECOVERY_KEY) ?? null; } catch { return null; }
+}
+function storeRecoveryUser(id: string | null) {
+  try {
+    if (id) authStorage?.setItem(RECOVERY_KEY, id);
+    else authStorage?.removeItem(RECOVERY_KEY);
+  } catch { /* Recovery still works if storage is unavailable. */ }
+}
 
 type SignUpFields = { email: string; password: string; username: string; name: string };
 
@@ -13,6 +32,11 @@ type SessionValue = {
   user: User | null;
   // True until the saved session has been read, so the app doesn't flash Login.
   isLoading: boolean;
+  isRecovering: boolean;
+  recoveryReady: boolean;
+  recoveryError: string;
+  resetPassword: (password: string) => Promise<void>;
+  leaveRecovery: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<void>;
   // needsEmailConfirmation is true when the project asks new accounts to
   // confirm their email first. The shared dev project doesn't.
@@ -38,6 +62,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const userIdRef = useRef<string | null>(null);
+  const [isRecovering, setIsRecovering] = useState(false);
+  const [recoveryReady, setRecoveryReady] = useState(false);
+  const [recoveryError, setRecoveryError] = useState('');
+  const recoveryUserRef = useRef<string | null>(null);
+  const recoveryAttempt = useRef<{ url: string; promise: Promise<void> } | null>(null);
 
   useEffect(() => {
     // When a different person signs in (or everyone signs out), empty the
@@ -51,19 +80,139 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setUser(nextUser);
     }
 
-    supabase.auth.getSession().then(({ data }) => {
-      applySession(data.session);
-      setIsLoading(false);
-    });
+    async function handleRecoveryURL(url: string | null) {
+      const link = parseRecoveryLink(url);
+      if (link.kind === 'unrelated') return;
+      setIsRecovering(true);
 
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => applySession(session));
-    return () => data.subscription.unsubscribe();
+      if (link.kind === 'empty') {
+        // A Strict Mode remount or a refreshed tab may already have consumed the URL.
+        if (recoveryAttempt.current) await recoveryAttempt.current.promise;
+        if (!recoveryUserRef.current) setRecoveryError(INVALID_LINK);
+        return;
+      }
+      if (recoveryAttempt.current?.url === url) {
+        await recoveryAttempt.current.promise;
+        return;
+      }
+
+      setRecoveryReady(false);
+      setRecoveryError('');
+      recoveryUserRef.current = null;
+      storeRecoveryUser(null);
+
+      // Remove credentials/errors from browser history. Never log this URL.
+      if (Platform.OS === 'web' && typeof window !== 'undefined') {
+        window.history.replaceState(null, '', window.location.pathname);
+      }
+
+      const promise = (async () => {
+        try {
+          if (link.kind === 'invalid') throw new Error(INVALID_LINK);
+          const result = link.kind === 'tokens'
+            ? await supabase.auth.setSession({
+                access_token: link.accessToken,
+                refresh_token: link.refreshToken,
+              })
+            : await supabase.auth.exchangeCodeForSession(link.code);
+          if (result.error || !result.data.session) throw new Error(INVALID_LINK);
+
+          // Ask the server to validate this user instead of trusting URL contents.
+          const verified = await supabase.auth.getUser();
+          if (verified.error || !verified.data.user) throw new Error(INVALID_LINK);
+          recoveryUserRef.current = verified.data.user.id;
+          storeRecoveryUser(verified.data.user.id);
+          applySession(result.data.session);
+          setRecoveryReady(true);
+        } catch {
+          setRecoveryError(INVALID_LINK);
+        }
+      })();
+      recoveryAttempt.current = { url: url!, promise };
+      await promise;
+    }
+
+    async function restoreSession() {
+      try {
+        const { data, error } = await supabase.auth.getSession();
+        if (error) throw error;
+        applySession(data.session);
+        const savedRecoveryUser = readRecoveryUser();
+        if (savedRecoveryUser && data.session?.user.id === savedRecoveryUser) {
+          setIsRecovering(true);
+          const verified = await supabase.auth.getUser();
+          if (!verified.error && verified.data.user?.id === savedRecoveryUser) {
+            recoveryUserRef.current = savedRecoveryUser;
+            setRecoveryReady(true);
+          } else {
+            setRecoveryError(INVALID_LINK);
+            storeRecoveryUser(null);
+          }
+        } else if (savedRecoveryUser) {
+          storeRecoveryUser(null);
+        }
+
+        const url = Platform.OS === 'web' && typeof window !== 'undefined'
+          ? window.location.href
+          : await Linking.getInitialURL();
+        await handleRecoveryURL(url);
+      } catch {
+        setRecoveryError('Could not check your session. Please try again.');
+      } finally {
+        setIsLoading(false);
+      }
+    }
+
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      applySession(session);
+      if (event === 'SIGNED_OUT') {
+        recoveryUserRef.current = null;
+        storeRecoveryUser(null);
+        setRecoveryReady(false);
+      }
+    });
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      void handleRecoveryURL(url);
+    });
+    void restoreSession();
+    return () => {
+      data.subscription.unsubscribe();
+      subscription.remove();
+    };
   }, [queryClient]);
 
   const value = useMemo<SessionValue>(
     () => ({
       user,
       isLoading,
+      isRecovering,
+      recoveryReady,
+      recoveryError,
+
+      async resetPassword(password) {
+        const expectedId = recoveryUserRef.current;
+        if (!expectedId) throw new Error(INVALID_LINK);
+        if (password.length < 6) throw new Error('Use at least 6 characters.');
+        const verified = await supabase.auth.getUser();
+        if (verified.error || verified.data.user?.id !== expectedId) throw new Error(INVALID_LINK);
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+      },
+
+      async leaveRecovery() {
+        // Sign out only the recovery user on this device.
+        if (recoveryUserRef.current) {
+          const { error } = await supabase.auth.signOut({ scope: 'local' });
+          if (error) throw error;
+          setUser(null);
+        }
+        storeRecoveryUser(null);
+        recoveryUserRef.current = null;
+        recoveryAttempt.current = null;
+        setRecoveryReady(false);
+        setRecoveryError('');
+        setIsRecovering(false);
+      },
 
       async signIn(email, password) {
         const { error } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
@@ -111,7 +260,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         await supabase.auth.signOut({ scope: 'local' });
       },
     }),
-    [user, isLoading],
+    [user, isLoading, isRecovering, recoveryReady, recoveryError],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;
