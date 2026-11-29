@@ -1,33 +1,49 @@
 import { useState } from 'react';
-import { Link } from 'expo-router';
-import { Button, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Link, router } from 'expo-router';
+import {
+  Button,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 
 import { AuthInput } from '@/components/auth-input';
 import { DEMO_LOGINS_ENABLED, useSession } from '@/hooks/use-session';
 import { colors, radius } from '@/theme';
 
-// The demo characters from supabase/seed/accounts.json, with a line about each.
 const DEMO_USERS = [
-  { username: 'folake', name: 'Folake', blurb: 'Traveling in Paris. Friends-only, with reviews and collections.' },
-  { username: 'kenji_travels', name: 'Kenji', blurb: "Planning Rome. Folake's close friend." },
-  { username: 'amara', name: 'Amara', blurb: 'New here, waiting for Folake to accept her follow.' },
+  {
+    username: 'folake',
+    name: 'Folake',
+    blurb: 'Traveling in Paris. Friends-only, with reviews and collections.',
+  },
+  {
+    username: 'kenji_travels',
+    name: 'Kenji',
+    blurb: "Planning Rome. Folake's close friend.",
+  },
+  {
+    username: 'amara',
+    name: 'Amara',
+    blurb: 'New here, waiting for Folake to accept her follow.',
+  },
 ];
 
 export default function LoginPage() {
   const { signIn, signInAsDemoUser } = useSession();
 
-  // Remember what the person types.
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-
-  // Message displayed below the button.
   const [message, setMessage] = useState('');
   const [isBusy, setIsBusy] = useState(false);
 
-  // Signing in sets the session, and the root layout moves to the tabs by itself.
+  // Successful sign-in lets the root layout open the app.
   async function run(action: () => Promise<void>, failure: string) {
     setIsBusy(true);
     setMessage('');
+
     try {
       await action();
     } catch {
@@ -36,17 +52,16 @@ export default function LoginPage() {
     }
   }
 
-  // Runs when the Log in button is pressed.
   function handleLogin() {
     if (!email.trim() || !password) {
       setMessage('Please enter your email and password.');
       return;
     }
+
     run(() => signIn(email, password), 'Wrong email or password.');
   }
 
   return (
-    // On iOS the header is see-through, so this keeps the content from starting underneath it.
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.container}
@@ -54,23 +69,54 @@ export default function LoginPage() {
     >
       <Text style={styles.title}>Log in</Text>
 
-      <AuthInput label="Email" value={email} onChangeText={setEmail} />
+      <AuthInput
+        label="Email"
+        value={email}
+        onChangeText={setEmail}
+      />
 
-      <AuthInput label="Password" value={password} onChangeText={setPassword} isPassword={true} />
+      <AuthInput
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        isPassword={true}
+      />
 
-      <Button title={isBusy ? 'Logging in…' : 'Log in'} onPress={handleLogin} disabled={isBusy} />
+      <View style={styles.buttons}>
+        <Button
+          title={isBusy ? 'Logging in…' : 'Log in'}
+          onPress={handleLogin}
+          disabled={isBusy}
+        />
 
-      <Text style={styles.message} accessibilityLiveRegion="polite">
-        {message}
-      </Text>
+        <Button
+          title="Create account"
+          onPress={() => router.push('/create-account')}
+          disabled={isBusy}
+        />
+      </View>
 
-      <Link href="/create-account" style={styles.link}>
-        New here? Create an account
+      <Link href="/forgot-password" asChild>
+        <Pressable
+          accessibilityRole="link"
+          disabled={isBusy}
+          accessibilityState={{ disabled: isBusy }}
+          style={styles.linkContainer}
+        >
+          <Text style={styles.link}>Forgot password?</Text>
+        </Pressable>
       </Link>
+
+      {message ? (
+        <Text style={styles.message} accessibilityLiveRegion="polite">
+          {message}
+        </Text>
+      ) : null}
 
       {DEMO_LOGINS_ENABLED && (
         <View style={styles.demo}>
           <Text style={styles.demoHeading}>Demo: continue as</Text>
+
           {DEMO_USERS.map((demoUser) => (
             <Pressable
               key={demoUser.username}
@@ -83,7 +129,10 @@ export default function LoginPage() {
                   `Couldn't sign in as ${demoUser.name}. Has the demo data been loaded (npm run demo:reset)?`,
                 )
               }
-              style={({ pressed }) => [styles.demoUser, pressed && styles.demoUserPressed]}
+              style={({ pressed }) => [
+                styles.demoUser,
+                pressed && styles.demoUserPressed,
+              ]}
             >
               <Text style={styles.demoName}>{demoUser.name}</Text>
               <Text style={styles.demoBlurb}>{demoUser.blurb}</Text>
@@ -104,13 +153,21 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginBottom: 24,
   },
-  message: {
+  buttons: {
+    gap: 12,
+  },
+  linkContainer: {
     marginTop: 16,
-    fontSize: 16,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignSelf: 'flex-start',
   },
   link: {
-    marginTop: 20,
     color: colors.link,
+    fontSize: 16,
+  },
+  message: {
+    marginTop: 16,
     fontSize: 16,
   },
   demo: {

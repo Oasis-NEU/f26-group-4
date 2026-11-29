@@ -591,3 +591,18 @@ Each one has a default, so work isn't blocked. Change the default here if the te
 | Where does the list of cities come from? | **The `cities` table**, through `useCitySearch`, the same list Edit profile uses. People can type any other city, and `create_review()` adds it. Google Places Autocomplete could replace it later. |
 | Can someone pick a country the app hasn't seen? | **Yes.** `src/lib/countries.ts` has all of them with their two-letter codes, and the flag is worked out from the code instead of a lookup list. |
 | Who can read reviews? | **Anyone signed in.** |
+
+
+## Password recovery
+
+| File | API | Used by |
+| --- | --- | --- |
+| `src/services/password-reset.ts` | `requestPasswordReset(email, redirectTo)` | `useRequestPasswordReset()` |
+| `src/hooks/use-password-reset.ts` | `useRequestPasswordReset()`: mutation, no retry or query key | Forgot Password |
+| `src/hooks/use-session.tsx` | `isRecovering`, `recoveryReady`, `recoveryError`, `resetPassword(password)`, `leaveRecovery()` | Root layout, Reset Password |
+
+The session provider consumes recovery links (implicit tokens or PKCE codes), verifies the user with Supabase, and keeps the main app gated during recovery. A local user-ID marker restores the recovery screen on refresh; it never replaces server session verification. Passwords and recovery URLs must not be logged. Returning to login signs out only this device's recovery session.
+
+Before testing email delivery, the project owner must allow the exact reset return URLs in Supabase Authentication → URL Configuration: for this web preview, `http://localhost:8081/reset-password` (use the actual host/port), and for a development build `f26group4://reset-password`. Expo Go URLs depend on the development machine and must be configured separately; localhost links only work on the computer running Expo. No dashboard settings or email templates are changed by this code. Test using a personal test account, not a shared demo account.
+
+Run `node --test tests/recovery-link.test.cjs` for link parser checks. Real email delivery, expired links, cold/warm native links, reset success, and subsequent login still require end-to-end testing against the shared project's configured email provider.
