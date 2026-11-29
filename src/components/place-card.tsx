@@ -4,11 +4,12 @@ import { memo, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BookmarkButton } from '@/components/bookmark-button';
+import { useSavePrompt } from '@/components/save-prompt';
 import { CommentButton } from '@/components/comment-button';
 import { CommentsModal } from '@/components/comments-modal';
 import { LikeButton } from '@/components/like-button';
 import { MediaStrip } from '@/components/media-strip';
-import { RatingStars } from '@/components/rating-stars';
+import { RatingBadge } from '@/components/ui';
 import { useIsLiked, useToggleLike } from '@/hooks/use-reviews';
 import { useIsSaved, useToggleSave } from '@/hooks/use-saves';
 import type { Place } from '@/types/place';
@@ -37,6 +38,24 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
   // TODO: open the "Save to collection" sheet instead of toggling directly.
   const isSaved = useIsSaved(place.id);
   const toggleSave = useToggleSave();
+  const { showSavePrompt } = useSavePrompt();
+
+  // Saving asks where it should go; un-saving says nothing. `savedTo` is the
+  // collections auto add put it in, which decides what the message says.
+  function handleToggleSave() {
+    const save = !isSaved;
+
+    toggleSave.mutate(
+      { placeId: place.id, save },
+      {
+        onSuccess: (savedTo) => {
+          if (save) {
+            showSavePrompt({ id: place.id, name: place.name }, savedTo);
+          }
+        },
+      },
+    );
+  }
   const [openCommentReviewId, setOpenCommentReviewId] = useState<string | null>(null);
 
   // Opens the place in the phone's maps app: Apple Maps on iOS, the default maps app on Android.
@@ -86,7 +105,7 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
             onPress={() => setOpenCommentReviewId(newestReview.id)}
           />
         )}
-        <BookmarkButton isSaved={isSaved} onPress={() => toggleSave.mutate({ placeId: place.id, save: !isSaved })} />
+        <BookmarkButton isSaved={isSaved} onPress={handleToggleSave} />
       </View>
       {openCommentReviewId && (
         <CommentsModal
@@ -97,15 +116,25 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
       )}
 
       <View style={styles.info}>
+        {/* The three ratings, each a single star and a number: what everyone
+            thinks, what your friends think, what the app thinks you'll think.
+            Five drawn stars twice over said less and took more room -- see
+            docs/design/reference/components/ratings.png.
+
+            Friends and For you only appear when there's a number for them: no
+            friends have rated it, or we can't work out a score for you yet. */}
         <View style={styles.ratings}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Average rating ${place.averageRating.toFixed(1)} out of 5. Read reviews for ${place.name}`}
             onPress={() => showPlaceReviews()}
           >
-            <RatingStars rating={place.averageRating} />
+            <RatingBadge variant="average" rating={place.averageRating} />
           </Pressable>
-          {place.friendsRating !== undefined && <RatingStars rating={place.friendsRating} label="Friends" />}
+
+          {place.friendsRating !== undefined && <RatingBadge variant="friends" rating={place.friendsRating} />}
+
+          {place.algorithmRating !== undefined && <RatingBadge variant="forYou" rating={place.algorithmRating} />}
         </View>
         <View style={styles.chips}>
           <Text style={[styles.chip, styles.typeChip]}>{place.placeType}</Text>
@@ -164,8 +193,9 @@ const styles = StyleSheet.create({
   },
   ratings: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     flexWrap: 'wrap',
-    gap: 12,
+    gap: 8,
   },
   chips: {
     flexDirection: 'row',

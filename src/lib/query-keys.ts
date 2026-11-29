@@ -20,6 +20,8 @@ export const queryKeys = {
     places: (id: string) => ['cities', 'places', id] as const,
     pick: (id: string) => ['cities', 'pick', id] as const, // one city from the picker list
     search: (query: string) => ['cities', 'search', query] as const, // the picker's results
+    destinationPhotos: (id: string) => ['cities', 'destination-photos', id] as const,
+    idByName: (name: string, country: string) => ['cities', 'id-by-name', name, country] as const,
   },
   reviews: {
     all: ['reviews'] as const,
@@ -30,7 +32,7 @@ export const queryKeys = {
   saves: {
     all: ['saves'] as const,
     ids: ['saves', 'ids'] as const, // every saved place id
-    places: ['saves', 'places'] as const, // every saved place, for "All saved"
+    places: ['saves', 'places'] as const, // every saved place, for "Other Saved"
     loose: ['saves', 'loose'] as const, // saved but not in a collection
   },
   collections: {
@@ -56,6 +58,12 @@ export const queryKeys = {
   },
   settings: {
     all: ['settings'] as const,
+  },
+  badges: {
+    all: ['badges'] as const,
+    mine: ['badges', 'mine'] as const,
+    unseen: ['badges', 'unseen'] as const,
+    byProfile: (userId: string) => ['badges', 'profile', userId] as const,
   },
   // The shared tag vocabulary -- a profile's interests and a place's
   // "suited for" are one list. See src/services/tags.ts for why.
