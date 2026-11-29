@@ -34,7 +34,8 @@ type IconName =
   | 'comment'
   | 'filter'
   | 'close'
-  | 'check';
+  | 'check'
+  | 'inbox';
 
 // Our name on the left, Feather's name on the right.
 const FEATHER_NAMES = {
@@ -56,6 +57,7 @@ const FEATHER_NAMES = {
   filter: 'sliders',
   close: 'x',
   check: 'check',
+  inbox: 'inbox',
 } as const;
 
 type IconProps = {

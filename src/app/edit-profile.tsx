@@ -12,7 +12,8 @@ import { EditInterestsPanel } from '@/components/edit-interests-panel';
 import { EditNameUsernamePanel } from '@/components/edit-name-username-panel';
 import { EditPhotoPanel } from '@/components/edit-photo-panel';
 import { EditStatusPanel } from '@/components/edit-status-panel';
-import { hasVisibleCover, ProfileCover } from '@/components/profile-cover';
+import { AVATAR_OVERLAP, hasVisibleCover, ProfileCover } from '@/components/profile-cover';
+import { Tag } from '@/components/ui';
 import { useProfileCity } from '@/hooks/use-cities';
 import { useInterestsByIds } from '@/hooks/use-interests';
 import { useCheckUsername, useProfile, useUpdateProfile } from '@/hooks/use-profiles';
@@ -20,7 +21,7 @@ import { useUserId } from '@/hooks/use-session';
 import type { ProfileCity } from '@/services/profile-cities';
 import { formatStatusText, trimStatus } from '@/utils/status-text';
 import type { OwnTravelStatus, Profile, TravelStatus } from '@/types/profile';
-import { TOP_BUFFER } from '@/theme';
+import { spacing, TOP_BUFFER, type } from '@/theme';
 
 // Edit profile: a modal route (see _layout.tsx) styled like the profile
 // itself, with a ✎ on each part. Tapping one opens a panel for just that
@@ -73,7 +74,10 @@ function statusForPreview(status: TravelStatus): { kind: 'home' | 'traveling' | 
   return { kind: status.kind, city: status.city, country: status.country };
 }
 
-// Resolves interestIds to names for the Interests field's chip row.
+// Resolves interestIds to names for the Interests field's chip row. The
+// same Tag primitive (and size) ProfileInterests already uses for this
+// exact data on the real profile -- this just had its own hand-rolled chip
+// instead of it.
 function InterestChipRow({ ids }: { ids: string[] }) {
   const { data } = useInterestsByIds(ids);
   const names = (data ?? []).map((interest) => interest.name);
@@ -83,9 +87,7 @@ function InterestChipRow({ ids }: { ids: string[] }) {
   return (
     <>
       {names.map((name) => (
-        <View key={name} style={styles.chip}>
-          <Text style={styles.chipText}>{name}</Text>
-        </View>
+        <Tag key={name} label={name} size="small" />
       ))}
     </>
   );
@@ -453,14 +455,21 @@ const styles = StyleSheet.create({
   cameraBadgeIcon: {
     fontSize: 13,
   },
+  // Spacing and type sizes now come from src/theme.ts where there's a close
+  // token (docs/design/implementation-plan.md, step 6). Colour and border
+  // stay as they were: "hairline on white instead of a grey fill" is one of
+  // the team's still-undecided design calls, not something to jump ahead of
+  // one screen at a time.
   content: {
-    paddingHorizontal: 24,
-    paddingTop: 24,
-    paddingBottom: 24,
-    gap: 14,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xl,
+    paddingBottom: spacing.xl,
+    gap: spacing.md,
   },
+  // AVATAR_OVERLAP (profile-cover.tsx) + the page padding above -- same sum
+  // profile.tsx and user/[id].tsx use for their own contentWithCover.
   contentWithCover: {
-    paddingTop: 72,
+    paddingTop: spacing.xl + AVATAR_OVERLAP,
   },
   nameRow: {
     flexDirection: 'row',
@@ -468,7 +477,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   name: {
-    fontSize: 20,
+    fontSize: type.title,
     fontWeight: 'bold',
     textAlign: 'center',
   },
@@ -481,13 +490,13 @@ const styles = StyleSheet.create({
     color: '#555',
   },
   fieldCard: {
-    padding: 14,
+    padding: spacing.md,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#eee',
   },
   fieldLabel: {
-    fontSize: 13,
+    fontSize: type.label,
     color: '#888',
   },
   fieldLabelRow: {
@@ -503,11 +512,11 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   fieldValue: {
-    fontSize: 15,
+    fontSize: type.body,
     fontWeight: '600',
   },
   editLink: {
-    fontSize: 13,
+    fontSize: type.label,
     color: '#2A9D8F',
     fontWeight: '600',
   },
@@ -516,7 +525,7 @@ const styles = StyleSheet.create({
     color: '#aaa',
   },
   statusCard: {
-    padding: 14,
+    padding: spacing.md,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#eee',
@@ -527,12 +536,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   statusLabel: {
-    fontSize: 13,
+    fontSize: type.label,
     fontWeight: 'bold',
     color: '#555',
   },
   statusCity: {
-    fontSize: 15,
+    fontSize: type.body,
     fontWeight: '600',
     marginTop: 4,
   },
@@ -543,11 +552,11 @@ const styles = StyleSheet.create({
     marginVertical: 10,
   },
   statusPreviewLine: {
-    fontSize: 12,
+    fontSize: type.small,
     color: '#888',
   },
   bioCard: {
-    padding: 14,
+    padding: spacing.md,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: '#eee',
@@ -561,17 +570,8 @@ const styles = StyleSheet.create({
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
-    marginTop: 6,
-  },
-  chip: {
-    paddingVertical: 4,
-    paddingHorizontal: 10,
-    borderRadius: 14,
-    backgroundColor: '#eee',
-  },
-  chipText: {
-    fontSize: 12,
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
   saveError: {
     color: '#e53e3e',

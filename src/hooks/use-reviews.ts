@@ -4,13 +4,29 @@ import { queryOptions, skipToken, useMutation, useQuery, useQueryClient } from '
 import { queryKeys } from '@/lib/query-keys';
 import { checkBadges } from '@/services/badges';
 import { createPost } from '@/services/posts';
-import { addReviewComment, getLikedReviewIds, getReviewComments, getReviewsByAuthor, likeReview, unlikeReview } from '@/services/reviews';
+import {
+  addReviewComment,
+  getLikedReviewIds,
+  getReviewById,
+  getReviewComments,
+  getReviewsByAuthor,
+  likeReview,
+  unlikeReview,
+} from '@/services/reviews';
 
 // Every review one person wrote, newest first. Waits while there's no id yet.
 export function useReviewsByUser(userId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.reviews.byUser(userId ?? ''),
     queryFn: userId ? () => getReviewsByAuthor(userId) : skipToken,
+  });
+}
+
+// One review (a post), for opening it directly. Waits while there's no id yet.
+export function useReview(id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.reviews.detail(id ?? ''),
+    queryFn: id ? () => getReviewById(id) : skipToken,
   });
 }
 
