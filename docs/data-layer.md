@@ -609,4 +609,6 @@ Run `node --test tests/recovery-link.test.cjs` for link parser checks. Real emai
 
 Onboarding’s dream-trip step uses the existing city picker and saves `dreamTripCityId` through `useUpdateProfile()` before calling `finishOnboarding()`. Own and public profile headers display the selected city and country as dream-trip text.
 
-Manual profile destination entry only resolves existing city rows; it no longer inserts unverified names into the shared `cities` catalog. Unknown entries show an error and leave the picker open. Private custom destination storage would require a separate backend design.
+Manual profile destination entry saves creator-tagged custom cities. They are personal picker options, excluded from other users’ suggestion lists.
+
+Profile city suggestions now filter `cities.created_by`: shared rows (null creator) plus the signed-in user’s own additions. `addProfileCity` records the authenticated creator explicitly; adding a custom trip does not promote it to shared suggestions. Existing creator-tagged test entries are excluded for other accounts without deletion. Rows remain readable by id so selected destinations can appear on profiles; this is suggestion ownership, not secrecy. A new picker query-key version discards stale unfiltered cached lists.

@@ -19,7 +19,7 @@ export const queryKeys = {
     detail: (id: string) => ['cities', 'detail', id] as const,
     places: (id: string) => ['cities', 'places', id] as const,
     pick: (id: string) => ['cities', 'pick', id] as const, // one city from the picker list
-    search: (query: string) => ['cities', 'search', query] as const, // the picker's results
+    search: (query: string) => ['cities', 'personal-picker-v2', query] as const, // the picker's results
     destinationPhotos: (id: string) => ['cities', 'destination-photos', id] as const,
     idByName: (name: string, country: string) => ['cities', 'id-by-name', name, country] as const,
   },

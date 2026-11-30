@@ -182,7 +182,7 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
               {addCity.isPending ? 'Adding…' : addLabel}
             </Text>
           </Pressable>
-          {addCity.isError && <Text style={styles.error}>Choose a destination from the list. New cities must be verified before they can be added.</Text>}
+          {addCity.isError && <Text style={styles.error}>Couldn’t add that trip. Your entries are still here. Please try again.</Text>}
         </View>
       )}
     </EditPanelSheet>

@@ -1,7 +1,7 @@
 import { AuthButton as Button } from '@/components/auth-button';
 import { authStyles } from '@/components/auth-styles';
 import { type ComponentRef, useRef, useState } from 'react';
-import { Link, router } from 'expo-router';
+import { Link, Stack } from 'expo-router';
 import {
   Pressable,
   ScrollView,
@@ -12,7 +12,7 @@ import {
 
 import { AuthInput } from '@/components/auth-input';
 import { DEMO_LOGINS_ENABLED, useSession } from '@/hooks/use-session';
-import { colors, radius } from '@/theme';
+import { colors, radius, spacing, type } from '@/theme';
 
 const DEMO_USERS = [
   {
@@ -105,12 +105,15 @@ export default function LoginPage() {
       ref={scroll}
       style={authStyles.screen}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={authStyles.container}
+      contentContainerStyle={[authStyles.container, styles.centered]}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets
     >
-      <Text style={authStyles.title}>Log in</Text>
+      <Stack.Screen options={{ headerShown: false }} />
+      <Text accessibilityRole="header" style={styles.brand}>Vamo</Text>
+      <Text accessibilityRole="header" style={[authStyles.title, styles.heading]}>Log in to Vamo</Text>
+      <Text style={styles.subtitle}>Your next discovery starts here.</Text>
 
       <View onLayout={({ nativeEvent }) => { positions.current.email = nativeEvent.layout.y; }}>
         <AuthInput appearance="outlined"
@@ -141,21 +144,6 @@ export default function LoginPage() {
         />
       </View>
 
-      <View style={styles.buttons}>
-        <Button
-          title={isBusy ? 'Logging in…' : 'Log in'}
-          onPress={handleLogin}
-          disabled={isBusy}
-        />
-
-        <Button
-          secondary
-          title="Create account"
-          onPress={() => router.push('/create-account')}
-          disabled={isBusy}
-        />
-      </View>
-
       <Link href="/forgot-password" asChild>
         <Pressable
           accessibilityRole="link"
@@ -163,9 +151,23 @@ export default function LoginPage() {
           accessibilityState={{ disabled: isBusy }}
           style={styles.linkContainer}
         >
-          <Text style={authStyles.link}>Forgot password?</Text>
+          <Text style={styles.linkText}>Forgot password?</Text>
         </Pressable>
       </Link>
+
+      <Button
+        title={isBusy ? 'Logging in…' : 'Log in'}
+        onPress={handleLogin}
+        disabled={isBusy}
+      />
+      <View style={styles.signupRow}>
+        <Text style={styles.signupPrompt}>New to Vamo?</Text>
+        <Link href="/create-account" asChild>
+          <Pressable accessibilityRole="link" disabled={isBusy} accessibilityState={{ disabled: isBusy }} style={styles.signupLink}>
+            <Text style={styles.linkText}>Create account</Text>
+          </Pressable>
+        </Link>
+      </View>
 
       {message ? (
         <Text style={authStyles.message} accessibilityRole="alert" accessibilityLiveRegion="polite">
@@ -205,9 +207,14 @@ export default function LoginPage() {
 }
 
 const styles = StyleSheet.create({
-  container: {
-    padding: 24,
-  },
+  centered: { justifyContent: 'center', maxWidth: 440 },
+  brand: { textAlign: 'center', color: colors.periwinkleText, fontSize: type.heading, fontWeight: '700', marginBottom: spacing.sm },
+  heading: { textAlign: 'center', marginTop: 0, marginBottom: spacing.sm },
+  subtitle: { textAlign: 'center', color: colors.textMuted, fontSize: type.body, lineHeight: 22, marginBottom: spacing.xl * 2 },
+  signupRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, marginTop: spacing.lg },
+  signupPrompt: { color: colors.textMuted, fontSize: type.body },
+  signupLink: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
+  linkText: { fontSize: type.body, color: colors.link, fontWeight: '600' },
   title: {
     fontSize: 28,
     fontWeight: 'bold',
@@ -217,10 +224,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   linkContainer: {
-    marginTop: 16,
+    marginTop: -spacing.sm,
+    marginBottom: spacing.md,
     minHeight: 44,
     justifyContent: 'center',
-    alignSelf: 'flex-start',
+    alignSelf: 'flex-end',
   },
   link: {
     color: colors.link,

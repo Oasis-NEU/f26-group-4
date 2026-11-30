@@ -6,7 +6,7 @@
 // Named `profile-cities.ts` (not `cities.ts`) because src/services/cities.ts is
 // the Explore page's view of the same table, with counts and covers.
 
-import { supabase } from '@/lib/supabase';
+import { currentUserId, supabase } from '@/lib/supabase';
 
 export type ProfileCity = {
   id: string; // 'boston-us'
@@ -41,10 +41,14 @@ export async function getCityIdByName(name: string, country: string): Promise<st
   return data?.id ?? null;
 }
 
-// Cities whose name or country matches the search text, for the picker's
-// results list. The list is small, so it's filtered here.
+// Shared catalog cities plus the signed-in user’s custom additions.
+// A custom profile destination is never suggested to another account.
 export async function searchProfileCities(query: string): Promise<ProfileCity[]> {
-  const { data, error } = await supabase.from('cities').select('id, name, country, country_code').order('name');
+  const me = await currentUserId();
+  const { data, error } = await supabase.from('cities')
+    .select('id, name, country, country_code')
+    .or(`created_by.is.null,created_by.eq.${me}`)
+    .order('name');
   if (error) throw error;
 
   const q = query.trim().toLowerCase();
@@ -53,16 +57,31 @@ export async function searchProfileCities(query: string): Promise<ProfileCity[]>
   return cities.filter((city) => city.name.toLowerCase().includes(q) || city.country.toLowerCase().includes(q));
 }
 
-// Manual profile entry may select an existing destination, but must never
-// publish an unverified city into the shared catalog.
+// Custom entries retain their creator; picker searches exclude other users’
+// additions. City rows remain readable by id for profile display, not private data.
 export async function addProfileCity(name: string, country: string): Promise<ProfileCity> {
-  const { data, error } = await supabase
-    .from('cities')
+  const me = await currentUserId();
+  const cleanName = name.trim();
+  const cleanCountry = country.trim();
+  if (!cleanName || !cleanCountry) throw new Error('Enter a city and country.');
+  // Escape user-entered % and _ so they are not wildcard matches.
+  const lookup = () => supabase.from('cities')
     .select('id, name, country, country_code')
-    .ilike('name', name.trim())
-    .ilike('country', country.trim())
+    .ilike('name', cleanName.replace(/[\\%_]/g, '\\$&'))
+    .ilike('country', cleanCountry.replace(/[\\%_]/g, '\\$&'))
     .maybeSingle();
+  const existing = await lookup();
+  if (existing.error) throw existing.error;
+  if (existing.data) return toProfileCity(existing.data);
+  const { data, error } = await supabase.from('cities')
+    .insert({ id: `custom-${me}-${encodeURIComponent(cleanName.toLowerCase())}-${encodeURIComponent(cleanCountry.toLowerCase())}`, name: cleanName, country: cleanCountry, created_by: me })
+    .select('id, name, country, country_code').single();
+  if (error?.code === '23505') {
+    const retry = await lookup();
+    if (retry.error) throw retry.error;
+    if (retry.data) return toProfileCity(retry.data);
+  }
   if (error) throw error;
-  if (!data) throw new Error('Choose a destination from the list. This city is not in the destination catalog yet.');
   return toProfileCity(data);
+
 }
