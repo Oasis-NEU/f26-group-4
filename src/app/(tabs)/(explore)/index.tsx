@@ -1,19 +1,20 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Button, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
 import { PlaceCard } from '@/components/place-card';
 import { SearchFilterBar } from '@/components/search-filter-bar';
 import { SuggestionStrip } from '@/components/suggestion-strip';
+import { Button, Icon, SectionHeading } from '@/components/ui';
 import { useFilterOptions, usePlaces } from '@/hooks/use-places';
 import { useFollowingIds } from '@/hooks/use-follows';
 import { useSearchProfiles } from '@/hooks/use-profiles';
 import { useSession } from '@/hooks/use-session';
 import { hasFriendPost, mergeSearchResults, placesInSearchedCountry } from '@/lib/place-search';
 import type { Suggestion } from '@/lib/suggestions';
-import { TOP_BUFFER } from '@/theme';
+import { colors, letterSpacing, lineHeight, spacing, TOP_BUFFER, type } from '@/theme';
 
 // Explore: the app's home screen. A row of tiles across the top, then one
 // place card per place in a vertical list underneath.
@@ -34,8 +35,10 @@ export default function ExploreScreen() {
     return (
       <SafeAreaView style={styles.screen} edges={['top']}>
         <View style={styles.center}>
-          <Text accessibilityRole="header">Feed preview</Text>
-          <Text>Tap New post in the bottom bar to try the form.</Text>
+          <Text accessibilityRole="header" style={styles.emptyTitle}>
+            Feed preview
+          </Text>
+          <Text style={styles.message}>Tap New post in the bottom bar to try the form.</Text>
         </View>
       </SafeAreaView>
     );
@@ -100,45 +103,56 @@ function SignedInExplore() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <SearchFilterBar
-        query={query}
-        onChangeQuery={setQuery}
-        placeTypes={placeTypes}
-        suitedFor={suitedFor}
-        onChangePlaceTypes={setPlaceTypes}
-        onChangeSuitedFor={setSuitedFor}
-        placeTypeOptions={filterOptions.placeTypes}
-        suitedForOptions={filterOptions.suitedFor}
-        onlyFriends={onlyFriends}
-        onChangeOnlyFriends={setOnlyFriends}
-      />
+      {/* The large-title header (docs/design/components.md#headers): the title,
+          then the search field 16pt below it. It stays put while the list
+          scrolls, so search is always in reach. */}
+      <View style={styles.header}>
+        <Text accessibilityRole="header" style={styles.title}>
+          Explore
+        </Text>
+        <SearchFilterBar
+          query={query}
+          onChangeQuery={setQuery}
+          placeholder="Search places and people"
+          placeTypes={placeTypes}
+          suitedFor={suitedFor}
+          onChangePlaceTypes={setPlaceTypes}
+          onChangeSuitedFor={setSuitedFor}
+          placeTypeOptions={filterOptions.placeTypes}
+          suitedForOptions={filterOptions.suitedFor}
+          onlyFriends={onlyFriends}
+          onChangeOnlyFriends={setOnlyFriends}
+        />
+      </View>
 
       {places.isPending ? (
-        <ActivityIndicator style={styles.center} />
+        <ActivityIndicator style={styles.center} color={colors.textMuted} />
       ) : places.isError ? (
         <View style={styles.center}>
-          <Text>Something went wrong loading places.</Text>
-          <Button title="Try again" onPress={() => places.refetch()} />
+          <Text style={styles.message}>Something went wrong loading places.</Text>
+          <Button label="Try again" variant="secondary" onPress={() => places.refetch()} />
         </View>
       ) : (
         <FlatList
           data={visiblePlaces}
           keyExtractor={(place) => place.id}
+          contentContainerStyle={styles.list}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           // In the header rather than above the list, so the tiles scroll
           // away as you read instead of taking up the top of the screen the
           // whole time.
           ListHeaderComponent={
-            <>
+            <View style={styles.listHeader}>
               {searching && people && people.length > 0 && (
                 <View style={styles.people}>
-                  <Text accessibilityRole="header" style={styles.peopleTitle}>
-                    People
-                  </Text>
+                  <SectionHeading>People</SectionHeading>
                   {people.map((person) => (
                     <Pressable
                       key={person.id}
-                      style={styles.person}
+                      style={({ pressed }) => [styles.person, pressed && styles.pressed]}
                       accessibilityRole="button"
+                      accessibilityLabel={`${person.name}, @${person.username}`}
                       onPress={() => router.push({ pathname: '/user/[id]', params: { id: person.id } })}
                     >
                       <Avatar
@@ -147,36 +161,44 @@ function SignedInExplore() {
                         uri={person.profilePicture}
                         userId={person.id}
                         avatarHue={person.avatarHue}
-                        size={40}
+                        size={44}
                       />
-                      <View>
-                        <Text style={styles.personName}>{person.name}</Text>
-                        <Text>@{person.username}</Text>
+                      <View style={styles.personText}>
+                        <Text style={styles.personName} numberOfLines={1}>
+                          {person.name}
+                        </Text>
+                        <Text style={styles.personUsername} numberOfLines={1}>
+                          @{person.username}
+                        </Text>
                       </View>
+                      <Icon name="forward" size={20} color={colors.textMuted} />
                     </Pressable>
                   ))}
                 </View>
               )}
               <SuggestionStrip selectedId={suggestion?.id ?? null} onSelect={setSuggestion} />
-            </>
+            </View>
           }
           renderItem={({ item }) => (
             <PlaceCard
               place={item}
-              width={width}
+              // PlaceCard sits inside the page margins, so its photo is the
+              // screen minus those, not the whole screen.
+              width={width - spacing.page * 2}
               onPress={() => router.push({ pathname: '/place/[id]', params: { id: item.id } })}
             />
           )}
           refreshing={refreshing}
           onRefresh={handleRefresh}
           ListEmptyComponent={
-            <View style={styles.center}>
-              <Text>
+            <View style={styles.empty}>
+              <Text style={styles.emptyTitle}>Nothing here yet</Text>
+              <Text style={styles.message}>
                 {suggestion === null
-                  ? 'No places match your search'
-                  : `Nothing under ${suggestion.title} matches your search`}
+                  ? 'No places match your search.'
+                  : `Nothing under ${suggestion.title} matches your search.`}
               </Text>
-              <Button title="Clear filters" onPress={clearFilters} />
+              <Button label="Clear filters" variant="secondary" onPress={clearFilters} />
             </View>
           }
         />
@@ -186,31 +208,84 @@ function SignedInExplore() {
 }
 
 const styles = StyleSheet.create({
+  // The warm paper canvas. White things (the search field, the cards' chips)
+  // sit on it.
   screen: {
-    paddingTop: TOP_BUFFER,
     flex: 1,
+    paddingTop: TOP_BUFFER,
+    backgroundColor: colors.canvas,
+  },
+  // Title, then 16pt to the search field. The bar brings its own page margins.
+  header: {
+    gap: spacing.lg,
+    paddingBottom: spacing.lg,
+  },
+  title: {
+    paddingHorizontal: spacing.page,
+    fontSize: type.largeTitle,
+    lineHeight: lineHeight.largeTitle,
+    fontWeight: '800',
+    letterSpacing: letterSpacing.largeTitle,
+    color: colors.text,
+  },
+  list: {
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xl,
+  },
+  // 24pt between the header sections and down to the first card.
+  listHeader: {
+    gap: spacing.xl,
+    paddingBottom: spacing.xl,
   },
   people: {
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-    gap: 8,
-  },
-  peopleTitle: {
-    fontWeight: '600',
+    paddingHorizontal: spacing.page,
+    gap: spacing.md,
   },
   person: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: spacing.md,
+  },
+  pressed: {
+    opacity: 0.7,
+  },
+  // flex: 1 so a long name stops at the chevron instead of pushing it off.
+  personText: {
+    flex: 1,
+    gap: 2,
   },
   personName: {
-    fontWeight: 'bold',
+    fontSize: type.heading,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  personUsername: {
+    fontSize: type.label,
+    color: colors.textMuted,
   },
   center: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    padding: 24,
+    gap: spacing.md,
+    padding: spacing.xl,
+  },
+  empty: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.page,
+    paddingVertical: spacing.section,
+  },
+  emptyTitle: {
+    fontSize: type.heading,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  message: {
+    fontSize: type.body,
+    lineHeight: lineHeight.body,
+    color: colors.textMuted,
+    textAlign: 'center',
+    marginBottom: spacing.sm,
   },
 });
