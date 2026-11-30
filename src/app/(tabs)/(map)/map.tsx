@@ -9,10 +9,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { MapPlacePreview } from '@/components/map-place-preview';
 import { PlacesMap, WORLD_CAMERA, type MapCamera } from '@/components/places-map';
 import { SearchFilterBar } from '@/components/search-filter-bar';
-import { useFriendUsernames } from '@/hooks/use-follows';
+import { useFollowingIds, useFriendUsernames } from '@/hooks/use-follows';
 import { useFilterOptions, usePlaces } from '@/hooks/use-places';
 import { useReviewsByUser } from '@/hooks/use-reviews';
 import { useUserId } from '@/hooks/use-session';
+import { hasFriendPost, placesInSearchedCountry } from '@/lib/place-search';
 import type { Place } from '@/types/place';
 
 // Map: one photo-stack marker per place. Tapping a marker shows a preview card on this page, and the card's
@@ -47,6 +48,7 @@ export default function MapScreen() {
   const filterOptions = useFilterOptions();
 
   const [onlyMine, setOnlyMine] = useState(false);
+  const [onlyFriends, setOnlyFriends] = useState(false);
 
   const placesQuery = usePlaces({ query, placeTypes, suitedFor });
   // Same filters without the search text. Place search only matches names and cities, so this is
@@ -54,25 +56,25 @@ export default function MapScreen() {
   const allPlacesQuery = usePlaces({ placeTypes, suitedFor });
   const allPlaces = allPlacesQuery.data ?? NO_PLACES;
 
-  // "My posts": the places the signed-in user has reviewed.
+  // "my posts": the places the signed-in user has reviewed.
   const userId = useUserId();
   const myReviews = useReviewsByUser(userId).data;
   const myPlaceIds = useMemo(() => new Set((myReviews ?? []).map((r) => r.placeID)), [myReviews]);
 
   // If the search text is a country (exact name first, then a start of one), show that country's places.
-  const searchedCountryPlaces = useMemo(() => {
-    const text = query.trim().toLowerCase();
-    if (text.length < 2) return null;
-    const countries = [...new Set(allPlaces.map((p) => p.country))].filter(Boolean);
-    const match =
-      countries.find((c) => c.toLowerCase() === text) ?? countries.find((c) => c.toLowerCase().startsWith(text));
-    return match ? allPlaces.filter((p) => p.country === match) : null;
-  }, [allPlaces, query]);
+  const searchedCountryPlaces = useMemo(() => placesInSearchedCountry(allPlaces, query), [allPlaces, query]);
+
+  // "friends' posts": the places someone the signed-in user follows has reviewed.
+  const followingIds = useFollowingIds(userId).data;
+  const friendIds = useMemo(() => new Set(followingIds ?? []), [followingIds]);
 
   const matched = searchedCountryPlaces ?? placesQuery.data ?? NO_PLACES;
   const places = useMemo(
-    () => (onlyMine ? matched.filter((p) => myPlaceIds.has(p.id)) : matched),
-    [matched, onlyMine, myPlaceIds],
+    () =>
+      matched.filter(
+        (p) => (!onlyMine || myPlaceIds.has(p.id)) && (!onlyFriends || hasFriendPost(p, friendIds)),
+      ),
+    [matched, onlyMine, myPlaceIds, onlyFriends, friendIds],
   );
   // The people the signed-in user follows, so their photos come first on the pins.
   const friendUsernames = useFriendUsernames().data ?? NO_USERNAMES;
@@ -128,6 +130,8 @@ export default function MapScreen() {
         onChangeSuitedFor={setSuitedFor}
         onlyMine={onlyMine}
         onChangeOnlyMine={setOnlyMine}
+        onlyFriends={onlyFriends}
+        onChangeOnlyFriends={setOnlyFriends}
         placeTypeOptions={filterOptions.placeTypes}
         suitedForOptions={filterOptions.suitedFor}
       />

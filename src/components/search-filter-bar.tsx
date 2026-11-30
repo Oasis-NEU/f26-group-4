@@ -19,6 +19,10 @@ type SearchFilterBarProps = {
   // Optional 'My posts' switch. Only screens that pass onChangeOnlyMine show the Posts section (the Map).
   onlyMine?: boolean;
   onChangeOnlyMine?: (value: boolean) => void;
+  // Optional "friends' posts" switch: only places a friend has reviewed. Shown in the Posts section
+  // on screens that pass onChangeOnlyFriends (the Feed).
+  onlyFriends?: boolean;
+  onChangeOnlyFriends?: (value: boolean) => void;
   right?: ReactNode; // optional extra button after ▽, e.g. the Upload `+`
 };
 
@@ -38,10 +42,12 @@ export function SearchFilterBar({
   suitedForOptions,
   onlyMine,
   onChangeOnlyMine,
+  onlyFriends,
+  onChangeOnlyFriends,
   right,
 }: SearchFilterBarProps) {
   const [open, setOpen] = useState(false);
-  const activeCount = placeTypes.length + suitedFor.length + (onlyMine ? 1 : 0);
+  const activeCount = placeTypes.length + suitedFor.length + (onlyMine ? 1 : 0) + (onlyFriends ? 1 : 0);
 
   return (
     <View style={styles.bar}>
@@ -57,11 +63,20 @@ export function SearchFilterBar({
         <View style={styles.sheet}>
           <Text style={styles.sheetTitle}>Filters</Text>
 
-          {onChangeOnlyMine && (
+          {(onChangeOnlyMine || onChangeOnlyFriends) && (
             <>
               <Text style={styles.sectionTitle}>Posts</Text>
               <View style={styles.chips}>
-                <FilterChip label="My posts" selected={!!onlyMine} onPress={() => onChangeOnlyMine(!onlyMine)} />
+                {onChangeOnlyMine && (
+                  <FilterChip label="my posts" selected={!!onlyMine} onPress={() => onChangeOnlyMine(!onlyMine)} />
+                )}
+                {onChangeOnlyFriends && (
+                  <FilterChip
+                    label="friends' posts"
+                    selected={!!onlyFriends}
+                    onPress={() => onChangeOnlyFriends(!onlyFriends)}
+                  />
+                )}
               </View>
             </>
           )}
@@ -96,6 +111,7 @@ export function SearchFilterBar({
                 onChangePlaceTypes([]);
                 onChangeSuitedFor([]);
                 onChangeOnlyMine?.(false);
+                onChangeOnlyFriends?.(false);
               }}
               accessibilityRole="button"
             >

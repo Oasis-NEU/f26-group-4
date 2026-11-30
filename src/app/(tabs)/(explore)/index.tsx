@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Button, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,7 +7,9 @@ import { PlaceCard } from '@/components/place-card';
 import { SearchFilterBar } from '@/components/search-filter-bar';
 import { SuggestionStrip } from '@/components/suggestion-strip';
 import { useFilterOptions, usePlaces } from '@/hooks/use-places';
+import { useFollowingIds } from '@/hooks/use-follows';
 import { useSession } from '@/hooks/use-session';
+import { hasFriendPost, mergeSearchResults, placesInSearchedCountry } from '@/lib/place-search';
 import type { Suggestion } from '@/lib/suggestions';
 import { TOP_BUFFER } from '@/theme';
 
@@ -51,9 +53,28 @@ function SignedInExplore() {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [placeTypes, setPlaceTypes] = useState<string[]>([]);
   const [suitedFor, setSuitedFor] = useState<string[]>([]);
+  const [onlyFriends, setOnlyFriends] = useState(false);
   const filterOptions = useFilterOptions();
 
   const places = usePlaces({ query, rules: suggestion?.rules, placeTypes, suitedFor });
+  // Same filters without the search text. Place search only matches names and cities, so this is
+  // how a typed country is found.
+  const withoutText = usePlaces({ rules: suggestion?.rules, placeTypes, suitedFor });
+
+  // "friends' posts": only places that someone the signed-in user follows has reviewed.
+  const { user } = useSession();
+  const followingIds = useFollowingIds(user?.id).data;
+  const visiblePlaces = useMemo(() => {
+    if (!places.data) return places.data;
+    // Searching a country adds every place in it; the places the text matches by name stay too.
+    const found = mergeSearchResults(
+      places.data,
+      placesInSearchedCountry(withoutText.data ?? [], query),
+    );
+    if (!onlyFriends) return found;
+    const friends = new Set(followingIds ?? []);
+    return found.filter((place) => hasFriendPost(place, friends));
+  }, [places.data, withoutText.data, query, onlyFriends, followingIds]);
 
   // Pull to refresh. A local flag, because isRefetching is also true during
   // background refetches (docs/data-layer.md, "Showing states").
@@ -69,6 +90,7 @@ function SignedInExplore() {
     setSuggestion(null);
     setPlaceTypes([]);
     setSuitedFor([]);
+    setOnlyFriends(false);
   }
 
   return (
@@ -82,6 +104,8 @@ function SignedInExplore() {
         onChangeSuitedFor={setSuitedFor}
         placeTypeOptions={filterOptions.placeTypes}
         suitedForOptions={filterOptions.suitedFor}
+        onlyFriends={onlyFriends}
+        onChangeOnlyFriends={setOnlyFriends}
       />
 
       {places.isPending ? (
@@ -93,7 +117,7 @@ function SignedInExplore() {
         </View>
       ) : (
         <FlatList
-          data={places.data}
+          data={visiblePlaces}
           keyExtractor={(place) => place.id}
           // In the header rather than above the list, so the tiles scroll
           // away as you read instead of taking up the top of the screen the
