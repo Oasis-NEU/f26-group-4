@@ -1,30 +1,32 @@
+import { AuthButton as Button } from '@/components/auth-button';
 import { useState } from 'react';
 import * as ImagePicker from 'expo-image-picker';
-import { Button, Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AuthInput } from '@/components/auth-input';
+import { EditCityPanel } from '@/components/edit-city-panel';
+import { useUpdateProfile } from '@/hooks/use-profiles';
+import type { ProfileCity } from '@/services/profile-cities';
+import { colors, radius, spacing, type } from '@/theme';
 import { OnboardingDropdown } from '@/components/onboarding-dropdown';
 import { TagPicker } from '@/components/tag-picker';
 import { useSession } from '@/hooks/use-session';
+import { INTEREST_GROUPS } from '@/lib/onboarding-interests';
+import { COUNTRIES } from '@/lib/countries';
 import type { OnboardingFields } from '@/types/onboarding-fields';
 
-const countries = [
-  { label: 'Canada', value: 'CA' },
-  { label: 'Dominican Republic', value: 'DO' },
-  { label: 'Haiti', value: 'HT' },
-  { label: 'Japan', value: 'JP' },
-  { label: 'Nigeria', value: 'NG' },
-  { label: 'United States', value: 'US' },
-];
+const countries = COUNTRIES.map((country) => ({ label: country.name, value: country.code }));
 
 const ageRanges = ['18–24', '25–34', '35–44', '45–54', '55–64', '65+'].map(
   (range) => ({ label: range, value: range }),
 );
 
-const steps = ['homeCountry', 'ageRange', 'profilePicture', 'nextTrip', 'interests'] as const;
+const steps = ['homeCountry', 'ageRange', 'profilePicture', 'dreamTripCityId', 'interests'] as const;
 
-const hobbies = ['hiking', 'photography', 'food', 'museums'];
 
 export default function OnboardingPage() {
+  const updateProfile = useUpdateProfile();
+  const [dreamTrip, setDreamTrip] = useState<ProfileCity>();
+  const [isDreamTripOpen, setIsDreamTripOpen] = useState(false);
   const [answers, setAnswers] = useState<OnboardingFields>({});
   const [stepIndex, setStepIndex] = useState(0);
   const [photoError, setPhotoError] = useState('');
@@ -32,6 +34,7 @@ export default function OnboardingPage() {
   const [isFinishing, setIsFinishing] = useState(false);
   const [finishError, setFinishError] = useState('');
 
+  const [interestSearch, setInterestSearch] = useState('');
   const [showOther, setShowOther] = useState(false);
   const [otherInterest, setOtherInterest] = useState('');
 
@@ -68,6 +71,9 @@ export default function OnboardingPage() {
       setIsFinishing(true);
       setFinishError('');
       try {
+        if (answers.dreamTripCityId) {
+          await updateProfile.mutateAsync({ dreamTripCityId: answers.dreamTripCityId });
+        }
         await finishOnboarding();
       } catch {
         setFinishError('Could not finish setup. Please try again.');
@@ -117,12 +123,13 @@ export default function OnboardingPage() {
         <Text style={styles.arrow}>←</Text>
       </Pressable>
 
-      <View style={styles.form}>
+      <View style={[styles.form, field === 'interests' && styles.interestsForm]}>
         <Text style={styles.progress}>Step {stepIndex + 1} of 5</Text>
 
         {(field === 'homeCountry' || field === 'ageRange') && (
           <OnboardingDropdown
             key={field}
+            searchable={field === 'homeCountry'}
             label={
               field === 'homeCountry'
                 ? 'What country do you live in?'
@@ -156,6 +163,7 @@ export default function OnboardingPage() {
             )}
 
             <Button
+              secondary
               title={answers.profilePicture ? 'Change photo' : 'Choose a photo'}
               onPress={pickPhoto}
             />
@@ -164,32 +172,78 @@ export default function OnboardingPage() {
           </View>
         )}
 
-        {field === 'nextTrip' && (
-          <AuthInput
-            label="Where’s your next trip?"
-            value={answers.nextTrip ?? ''}
-            onChangeText={saveAnswer}
-          />
+        {field === 'dreamTripCityId' && (
+          <>
+            <Text style={styles.question}>What’s your dream trip?</Text>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={dreamTrip ? `Dream trip: ${dreamTrip.name}, ${dreamTrip.country}` : 'Choose your dream trip'}
+              style={[styles.destination, styles.outlined]}
+              onPress={() => setIsDreamTripOpen(true)}
+            >
+              <Text style={styles.destinationText}>
+                {dreamTrip && answers.dreamTripCityId
+                  ? `${dreamTrip.name}, ${dreamTrip.country}`
+                  : 'Choose a destination'}
+              </Text>
+            </Pressable>
+            <EditCityPanel
+              visible={isDreamTripOpen}
+              title="What’s your dream trip?"
+              addLabel="Add trip"
+              selectedCityId={answers.dreamTripCityId}
+              onSelect={(city) => {
+                setDreamTrip(city);
+                saveAnswer(city.id);
+              }}
+              onClose={() => setIsDreamTripOpen(false)}
+            />
+          </>
         )}
 
         {field === 'interests' && (
           <>
-            <TagPicker
-              label="What are some of your interests?"
-              options={[...hobbies, 'Other']}
-              selected={showOther ? [...selectedHobbies, 'Other'] : selectedHobbies}
-              multiple
-              onChange={(choices) => {
-                setFinishError('');
-                setShowOther(choices.includes('Other'));
-                setAnswers((current) => ({
-                  ...current,
-                  interests: choices.filter((choice) => choice !== 'Other'),
-                }));
-              }}
+            <Text style={styles.question}>What are you into?</Text>
+            <Text style={styles.interestHint}>Pick the hobbies and topics you love. Choose as many as you like.</Text>
+            <TextInput
+              accessibilityLabel="Search hobbies and interests"
+              placeholder="Search hobbies and interests"
+              value={interestSearch}
+              onChangeText={setInterestSearch}
+              style={styles.interestSearch}
+              autoCorrect={false}
             />
+            <Text style={styles.interestHint}>{selectedHobbies.length} selected</Text>
+            <ScrollView style={styles.interestScroll} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.interestContent}>
+              {INTEREST_GROUPS.map((group) => {
+                const options = group.options.filter((option) => option.includes(interestSearch.trim().toLowerCase()));
+                return options.length > 0 ? (
+                  <TagPicker
+                    key={group.label}
+                    label={group.label}
+                    options={options}
+                    selected={selectedHobbies}
+                    multiple
+                    disabled={isFinishing}
+                    onChange={(choices) => {
+                      setFinishError('');
+                      setAnswers((current) => ({ ...current, interests: choices }));
+                    }}
+                  />
+                ) : null;
+              })}
+              {!INTEREST_GROUPS.some((group) => group.options.some((option) => option.includes(interestSearch.trim().toLowerCase()))) && (
+                <Text style={styles.interestHint}>No matching hobbies. Try another search or add your own below.</Text>
+              )}
+              <TagPicker
+                label="Something else?"
+                options={['Other']}
+                selected={showOther ? ['Other'] : []}
+                multiple
+                onChange={(choices) => setShowOther(choices.includes('Other'))}
+              />
             {showOther && (
-              <AuthInput
+              <AuthInput appearance="outlined"
                 label="Type another interest"
                 value={otherInterest}
                 onChangeText={(text) => {
@@ -198,6 +252,7 @@ export default function OnboardingPage() {
                 }}
               />
             )}
+            </ScrollView>
           </>
         )}
 
@@ -229,32 +284,62 @@ export default function OnboardingPage() {
 }
 
 const styles = StyleSheet.create({
+  outlined: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line },
+  interestsForm: { justifyContent: 'flex-start', minHeight: 0 },
+  interestScroll: { flex: 1, minHeight: 0 },
+  interestContent: { paddingBottom: spacing.lg },
+  interestHint: { color: colors.text, fontSize: type.label },
+  interestSearch: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.line,
+    borderRadius: radius.round,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    fontSize: type.body,
+    color: colors.text,
+    minHeight: 44,
+  },
+  destination: {
+    backgroundColor: colors.fill,
+    borderRadius: radius.round,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    minHeight: 44,
+    justifyContent: 'center',
+    marginBottom: spacing.lg,
+  },
+  destinationText: {
+    color: colors.text,
+    fontSize: type.body,
+  },
   container: {
     flex: 1,
+    backgroundColor: colors.background,
     width: '100%',
     maxWidth: 480,
     alignSelf: 'center',
-    paddingHorizontal: 24,
-    paddingTop: 56,
-    paddingBottom: 32,
+    paddingHorizontal: spacing.xl,
+    paddingTop: spacing.xl * 2,
+    paddingBottom: spacing.xl,
     gap: 12,
   },
   form: { flex: 1, justifyContent: 'center', gap: 16 },
-  progress: { fontSize: 14, color: '#555' },
+  progress: { fontSize: type.label, color: colors.textMuted },
   halfway: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#555',
+    color: colors.textMuted,
     textAlign: 'center',
   },
-  question: { fontSize: 22, fontWeight: '600' },
+  question: { fontSize: type.screenTitle, fontWeight: '800', color: colors.text, letterSpacing: -0.6 },
   photoSection: { gap: 12 },
   photo: {
     width: 112,
     height: 112,
     borderRadius: 56,
     alignSelf: 'center',
-    backgroundColor: '#E5E7EB',
+    backgroundColor: colors.fill,
   },
   photoPlaceholder: {
     alignItems: 'center',
@@ -265,7 +350,7 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: '#9CA3AF',
+    backgroundColor: colors.textMuted,
   },
   placeholderBody: {
     width: 50,
@@ -274,19 +359,19 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 25,
     borderBottomLeftRadius: 6,
     borderBottomRightRadius: 6,
-    backgroundColor: '#9CA3AF',
+    backgroundColor: colors.textMuted,
   },
   pill: {
     minWidth: 44,
     minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: 22,
-    backgroundColor: '#E8EAF6',
+    backgroundColor: colors.secondaryFill,
     alignItems: 'center',
     justifyContent: 'center',
   },
   back: { alignSelf: 'flex-start' },
   skip: { alignSelf: 'flex-end' },
-  arrow: { fontSize: 22, color: '#25274A' },
-  skipText: { fontSize: 15, fontWeight: '600', color: '#25274A' },
+  arrow: { fontSize: 22, color: colors.secondaryText },
+  skipText: { fontSize: 15, fontWeight: '600', color: colors.secondaryText },
 });

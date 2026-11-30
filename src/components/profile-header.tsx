@@ -18,6 +18,7 @@ type ProfileHeaderProps = {
   profile: Profile; // the profile data to display
   homeCity: { name: string; flag: string } | null; // resolved from profile.homeCityId by the caller (see cities.ts)
   visibleStatus: VisibleTravelStatus | null; // already trimmed for the current viewer
+  dreamTrip?: string;
   isOwnProfile?: boolean; // true if the logged-in user is viewing their own profile
   // The signed-in user's relationship to this profile, only used when !isOwnProfile.
   // 'requested' is a friends-only account: the Follow tap sent a request, not a
@@ -32,6 +33,7 @@ type ProfileHeaderProps = {
 export function ProfileHeader({
   profile,
   homeCity,
+  dreamTrip,
   visibleStatus,
   isOwnProfile,
   followState = 'none',
@@ -54,6 +56,7 @@ export function ProfileHeader({
           Lives in {homeCity.name} {homeCity.flag}
         </Text>
       )}
+      {!!dreamTrip && <Text style={styles.statusPill}>Dream trip · {dreamTrip}</Text>}
       {pill && <Text style={styles.statusPill}>{pill}</Text>}
 
       {isOwnProfile ? (

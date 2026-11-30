@@ -1,6 +1,7 @@
 import { type ComponentRef, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   Platform,
   Pressable,
   ScrollView,
@@ -12,6 +13,7 @@ import {
 import * as Location from 'expo-location';
 import { router, usePreventRemove } from 'expo-router';
 
+import { colors, radius, spacing, type } from '@/theme';
 import { AuthInput } from '@/components/auth-input';
 import { DiscardChangesModal } from '@/components/discard-changes-modal';
 import { RatingStars } from '@/components/rating-stars';
@@ -266,6 +268,7 @@ export default function UploadPage() {
   async function handlePost() {
     if (posting.current || isFindingLocation) return;
 
+    Keyboard.dismiss();
     setAttempted(true);
     setSubmitError('');
     setPreviewValidated(false);
@@ -336,6 +339,9 @@ export default function UploadPage() {
   return (
     <ScrollView
       ref={scrollView}
+      style={styles.screen}
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
@@ -343,7 +349,7 @@ export default function UploadPage() {
       <Text style={styles.title}>New post</Text>
 
       <Text style={styles.hint}>
-        Fields marked * are required.
+        Share a place worth discovering. Fields marked * are required.
       </Text>
 
       {hasErrors && (
@@ -381,21 +387,28 @@ export default function UploadPage() {
           {locationMessage}
         </Text>
 
+        <Text style={styles.sectionTitle}>Place details</Text>
+
         {textFields.map(({ key, label }) => (
           <View key={key}>
             <AuthInput
+              appearance="outlined"
+              error={errors[key]}
+              disabled={isPosting}
               label={label}
               value={fields[key]}
               onChangeText={(text) => updateField(key, text)}
             />
-            <FieldError message={errors[key]} />
+
           </View>
         ))}
 
         <SearchTagField
+          appearance="outlined"
+          keepResultsOnBlur
           label="City *"
           placeholder="Search cities"
-          hint="Type any city. We only suggest the ones the app already knows."
+          hint="Choose a city or enter its full name."
           multiple={false}
           allowNew
           selected={fields.city === '' ? [] : [fields.city]}
@@ -407,6 +420,8 @@ export default function UploadPage() {
         <FieldError message={errors.city} />
 
         <SearchTagField
+          appearance="outlined"
+          keepResultsOnBlur
           label="Country *"
           placeholder="Search countries"
           multiple={false}
@@ -417,6 +432,8 @@ export default function UploadPage() {
         />
 
         <FieldError message={errors.country} />
+
+        <Text style={styles.sectionTitle}>Your experience</Text>
 
         <RatingStars
           rating={fields.rating}
@@ -433,6 +450,7 @@ export default function UploadPage() {
             styles.review,
             errors.reviewText ? styles.invalidInput : undefined,
           ]}
+          placeholderTextColor={colors.textMuted}
           multiline
           editable={!isPosting}
           placeholder="What was your experience?"
@@ -445,6 +463,8 @@ export default function UploadPage() {
         <FieldError message={errors.reviewText} />
 
         <SearchTagField
+          appearance="outlined"
+          keepResultsOnBlur
           label="Place type *"
           placeholder="Cafe, museum, garden…"
           hint="Pick one."
@@ -469,9 +489,11 @@ export default function UploadPage() {
             quietly, with no error. A new tag typed here will look accepted and
             won't be on the post. */}
         <SearchTagField
+          appearance="outlined"
+          keepResultsOnBlur
           label="Suited for — optional"
           placeholder="Solo, adventure, budget…"
-          hint="Choose as many as fit, or type your own. These are the same tags people pick as their own interests."
+          hint="Help people with similar interests discover this place."
           selected={fields.suitedFor}
           onChange={(selected) =>
             updateField('suitedFor', selected)
@@ -497,6 +519,34 @@ export default function UploadPage() {
       <View style={styles.actions}>
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{
+            disabled: busy,
+            busy: isPosting,
+          }}
+          disabled={busy}
+          onPress={handlePost}
+          style={({ pressed }) => [
+            styles.postButton,
+            styles.actionButton,
+            busy ? styles.disabledButton : undefined,
+            pressed && !busy ? styles.pressedButton : undefined,
+          ]}
+        >
+          {isPosting && <ActivityIndicator color={colors.textOnDark} />}
+
+          <Text style={styles.postButtonText}>
+            {isPosting
+              ? 'Posting…'
+              : isFindingLocation
+                ? 'Finding location…'
+                : submitError
+                  ? 'Try again'
+                  : 'Post'}
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="button"
           accessibilityState={{ disabled: isPosting }}
           disabled={isPosting}
           onPress={cancelPost}
@@ -511,33 +561,6 @@ export default function UploadPage() {
           <Text style={[styles.postButtonText, styles.cancelText]}>Cancel</Text>
         </Pressable>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{
-            disabled: busy,
-            busy: isPosting,
-          }}
-          disabled={busy}
-          onPress={handlePost}
-          style={({ pressed }) => [
-            styles.postButton,
-            styles.actionButton,
-            busy ? styles.disabledButton : undefined,
-            pressed && !busy ? styles.pressedButton : undefined,
-          ]}
-        >
-          {isPosting && <ActivityIndicator color="#FFFFFF" />}
-
-          <Text style={styles.postButtonText}>
-            {isPosting
-              ? 'Posting…'
-              : isFindingLocation
-                ? 'Finding location…'
-                : submitError
-                  ? 'Try again'
-                  : 'Post'}
-          </Text>
-        </Pressable>
       </View>
       <DiscardChangesModal
         visible={showDiscard}
@@ -559,82 +582,23 @@ export default function UploadPage() {
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: 12, marginTop: 24 },
-  actionButton: { flex: 1, marginTop: 0 },
-  cancelButton: { backgroundColor: 'transparent', borderWidth: 1, borderColor: '#315D49' },
-  cancelText: { color: '#315D49' },
-  container: {
-    padding: 24,
-    paddingBottom: 48,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 24,
-  },
-  hint: {
-    color: '#555',
-    fontSize: 14,
-    lineHeight: 21,
-    marginBottom: 24,
-  },
-  label: {
-    fontSize: 16,
-    marginBottom: 6,
-    marginTop: 12,
-  },
-  review: {
-    minHeight: 120,
-    borderWidth: 1,
-    borderColor: '#777',
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    textAlignVertical: 'top',
-    marginBottom: 12,
-  },
-  invalidInput: {
-    borderColor: '#B42318',
-  },
-  fieldError: {
-    color: '#B42318',
-    fontSize: 14,
-    lineHeight: 20,
-    marginBottom: 16,
-  },
-  errorBanner: {
-    color: '#8A1C13',
-    backgroundColor: '#FEECE9',
-    padding: 14,
-    borderRadius: 8,
-    marginBottom: 20,
-    lineHeight: 21,
-  },
-  postButton: {
-    backgroundColor: '#315D49',
-    borderRadius: 10,
-    minHeight: 52,
-    padding: 16,
-    marginTop: 24,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
-  },
-  postButtonText: {
-    color: '#FFFFFF',
-    fontSize: 17,
-    fontWeight: '600',
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  pressedButton: {
-    opacity: 0.8,
-  },
-  successContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    padding: 24,
-  },
+  screen: { flex: 1, backgroundColor: colors.background },
+  container: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: spacing.lg, paddingBottom: spacing.xl * 2 },
+  title: { fontSize: type.screenTitle, fontWeight: '800', color: colors.text, marginBottom: spacing.sm, letterSpacing: -0.6 },
+  sectionTitle: { fontSize: type.heading, fontWeight: '700', color: colors.text, marginTop: spacing.lg, marginBottom: spacing.lg },
+  hint: { color: colors.textMuted, fontSize: type.label, lineHeight: 21, marginBottom: spacing.lg },
+  label: { color: colors.text, fontSize: type.body, fontWeight: '600', marginBottom: spacing.sm },
+  review: { minHeight: 144, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, padding: spacing.lg, fontSize: type.body, lineHeight: 22, color: colors.text, textAlignVertical: 'top', marginBottom: spacing.lg },
+  invalidInput: { borderColor: colors.roseText },
+  fieldError: { color: colors.roseText, fontSize: type.label, lineHeight: 20, marginBottom: spacing.md },
+  errorBanner: { color: colors.roseText, backgroundColor: colors.fill, padding: spacing.lg, borderRadius: radius.card, marginBottom: spacing.lg, lineHeight: 21 },
+  actions: { gap: spacing.sm, marginTop: spacing.xl },
+  actionButton: { marginTop: 0 },
+  postButton: { backgroundColor: colors.ink, borderRadius: radius.round, minHeight: 48, padding: spacing.md, marginTop: spacing.lg, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm },
+  postButtonText: { color: colors.textOnDark, fontSize: type.body, fontWeight: '600' },
+  cancelButton: { backgroundColor: colors.secondaryFill },
+  cancelText: { color: colors.secondaryText },
+  disabledButton: { opacity: 0.4 },
+  pressedButton: { opacity: 0.7 },
+  successContainer: { flex: 1, backgroundColor: colors.background, justifyContent: 'center', padding: spacing.lg },
 });

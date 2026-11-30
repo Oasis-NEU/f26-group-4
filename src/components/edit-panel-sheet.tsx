@@ -16,9 +16,12 @@ type EditPanelSheetProps = {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  headerContent?: ReactNode;
+  doneDisabled?: boolean;
+  showDone?: boolean;
 };
 
-export function EditPanelSheet({ visible, title, onClose, children }: EditPanelSheetProps) {
+export function EditPanelSheet({ visible, title, onClose, children, headerContent, doneDisabled = false, showDone = true }: EditPanelSheetProps) {
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
@@ -26,10 +29,13 @@ export function EditPanelSheet({ visible, title, onClose, children }: EditPanelS
         <View style={styles.handle} />
         <View style={styles.header}>
           <Text style={styles.title}>{title}</Text>
-          <Pressable onPress={onClose}>
-            <Text style={styles.done}>Done</Text>
+          {showDone && (
+          <Pressable accessibilityRole="button" accessibilityState={{ disabled: doneDisabled }} disabled={doneDisabled} onPress={onClose}>
+            <Text style={[styles.done, doneDisabled && styles.doneDisabled]}>Done</Text>
           </Pressable>
+          )}
         </View>
+        {headerContent}
         <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
       </View>
     </Modal>
@@ -65,6 +71,9 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 17,
     fontWeight: 'bold',
+  },
+  doneDisabled: {
+    opacity: 0.35,
   },
   done: {
     color: '#2A9D8F',

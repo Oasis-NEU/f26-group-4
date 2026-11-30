@@ -1,5 +1,7 @@
 import { Stack } from 'expo-router';
 
+export const unstable_settings = { anchor: 'profile' };
+
 // The profile tab's own stack.
 //
 // Every tab has one of these. It's what lets opening a place or a collection
@@ -15,7 +17,7 @@ import { Stack } from 'expo-router';
 // same place opened from Saved stays in Saved. One file, not four copies.
 export default function ProfileStackLayout() {
   return (
-    <Stack>
+    <Stack screenOptions={{ gestureEnabled: true }}>
       {/* The tab's own screen first. Anything pushed on top that isn't listed
           here gets the standard header with a back arrow. */}
       {/* Profile draws its own top bar, so it doesn't need a header too */}

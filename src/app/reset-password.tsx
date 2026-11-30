@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { AuthInput } from '@/components/auth-input';
-import { Button } from '@/components/ui/button';
+import { AuthButton } from '@/components/auth-button';
+import { authStyles } from '@/components/auth-styles';
 import { useSession } from '@/hooks/use-session';
 import { colors, spacing, type } from '@/theme';
 
@@ -61,12 +62,15 @@ export default function ResetPasswordPage() {
 
   return (
     <ScrollView
+      style={authStyles.screen}
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.container}
+      contentContainerStyle={authStyles.container}
       keyboardShouldPersistTaps="handled"
     >
       <View style={styles.form}>
-        <Text style={styles.title}>Reset password</Text>
+        <Text style={authStyles.title}>Reset password</Text>
 
         {saved ? (
           <Text style={styles.body} accessibilityLiveRegion="polite">
@@ -77,15 +81,14 @@ export default function ResetPasswordPage() {
             <Text style={styles.body}>Choose a new password with at least 6 characters.</Text>
             {!isBusy && (
               <>
-                <AuthInput label="New password" value={password} onChangeText={setPassword} isPassword />
-                <AuthInput label="Confirm new password" value={confirmation} onChangeText={setConfirmation} isPassword />
+                <AuthInput appearance="outlined" label="New password" value={password} onChangeText={setPassword} isPassword />
+                <AuthInput appearance="outlined" label="Confirm new password" value={confirmation} onChangeText={setConfirmation} isPassword />
               </>
             )}
-            <Button
-              label={isBusy ? 'Saving…' : 'Save password'}
+            <AuthButton
+              title={isBusy ? 'Saving…' : 'Save password'}
               onPress={handleSave}
               disabled={isBusy}
-              align="stretch"
             />
           </>
         ) : (
@@ -98,9 +101,9 @@ export default function ResetPasswordPage() {
           <Text style={styles.body} accessibilityRole="alert">{message}</Text>
         ) : null}
 
-        <Button
-          label={saved ? 'Return to login' : 'Cancel and return to login'}
-          variant="link"
+        <AuthButton
+          title={saved ? 'Return to login' : 'Cancel and return to login'}
+          secondary
           onPress={handleLeave}
           disabled={isBusy}
         />

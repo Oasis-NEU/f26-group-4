@@ -178,7 +178,14 @@ export default function NewCollectionPage() {
       {/* The header title. It's set here rather than in a layout because this
           screen lives in every tab's stack, so there's no single layout that
           owns it. */}
-      <Stack.Screen options={{ title: 'New collection' }} />
+      <Stack.Screen options={{
+        title: 'New collection',
+        headerLeft: () => (
+          <Pressable onPress={leaveScreen} disabled={isSaving} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+            <Icon name="back" size={24} />
+          </Pressable>
+        ),
+      }} />
 
       {/* --- The whole thing, for most people --- */}
 

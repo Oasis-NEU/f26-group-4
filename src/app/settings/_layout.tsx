@@ -3,6 +3,8 @@ import { Pressable, Text } from 'react-native';
 
 import { colors, spacing, TOP_BUFFER } from '@/theme';
 
+export const unstable_settings = { anchor: 'index' };
+
 // Settings' own Stack, so each page gets a native back button + title without
 // the root layout needing to know about every settings screen individually.
 //
@@ -31,13 +33,13 @@ export default function SettingsLayout() {
   return (
     // contentStyle adds a buffer under the header on every settings page, so the
     // first row (e.g. the profile card) is never tucked against or under it.
-    <Stack screenOptions={{ contentStyle: { paddingTop: spacing.lg + TOP_BUFFER } }}>
+    <Stack screenOptions={{ gestureEnabled: true, contentStyle: { paddingTop: spacing.lg + TOP_BUFFER } }}>
       <Stack.Screen
         name="index"
         options={{
           title: 'Settings',
           headerLeft: () => (
-            <Pressable onPress={backToProfile} hitSlop={8}>
+            <Pressable onPress={backToProfile} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to profile">
               <Text style={{ fontSize: 24, color: colors.text }}>‹</Text>
             </Pressable>
           ),

@@ -174,6 +174,7 @@ export default function UserProfilePage() {
           <ProfileHeader
             profile={profile}
             homeCity={homeCity}
+            dreamTrip={dreamTripQuery.data ? `${dreamTripQuery.data.name}, ${dreamTripQuery.data.country}` : undefined}
             visibleStatus={visibleStatus}
             isOwnProfile={false}
             followState={followState}

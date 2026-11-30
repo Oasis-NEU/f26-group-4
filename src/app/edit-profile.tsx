@@ -336,6 +336,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
       <EditCityPanel
         visible={openPanel === 'dreamTrip'}
         title="Dream trip"
+        addLabel="Add trip"
         selectedCityId={draft.dreamTripCityId}
         onSelect={handleDreamTripSelect}
         onClose={() => setOpenPanel(null)}

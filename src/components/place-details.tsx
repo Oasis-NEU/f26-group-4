@@ -26,6 +26,11 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
   const jumpOnLayout = useRef(startAtReviews);
   const [openedReviewId, setOpenedReviewId] = useState<string>();
   const reviews = place.reviews ?? [];
+  const headerPhoto = reviews
+    .flatMap((review) => review.media)
+    .find((media) => media.type === 'photo' && media.url.trim());
+  const [failedHeaderUrl, setFailedHeaderUrl] = useState<string>();
+
 
   // Whether the place is saved. It comes from the shared list of saved ids, so
   // it matches the bookmark on every other screen.
@@ -114,12 +119,22 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
 
   return (
     <ScrollView ref={scroll} style={styles.page}>
-      {/* The main photo. For now it's just a colored block 
-          TODO: swap this View for <Image source={place.coverImage} /> later.
-          Everything inside it uses `position: absolute`, which is what makes the
-          buttons sit on top of the photo instead of below it. */}
       <View style={[styles.coverBlock, { height: coverHeight }]}>
-        <Text style={styles.placeholderLabel}>Primary image</Text>
+        {headerPhoto && headerPhoto.url !== failedHeaderUrl ? (
+          <Image
+            source={{ uri: headerPhoto.url }}
+            recyclingKey={headerPhoto.url}
+            style={StyleSheet.absoluteFill}
+            contentFit="cover"
+            accessibilityLabel={headerPhoto.caption?.trim() || `Photo of ${place.name} from a review`}
+            accessible
+            onError={() => setFailedHeaderUrl(headerPhoto.url)}
+          />
+        ) : (
+          <Text style={styles.placeholderLabel}>
+            {headerPhoto ? 'Photo unavailable' : 'No photos yet'}
+          </Text>
+        )}
 
         <Pressable style={[styles.overlayButton, styles.backButton, { top: topOffset }]} onPress={handleBack}>
           <Text style={styles.overlayButtonText}>Back</Text>

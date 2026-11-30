@@ -146,6 +146,7 @@ export default function ProfilePage() {
           <ProfileHeader
             profile={profile}
             homeCity={homeCity}
+            dreamTrip={dreamTripQuery.data ? `${dreamTripQuery.data.name}, ${dreamTripQuery.data.country}` : undefined}
             visibleStatus={visibleStatus}
             isOwnProfile
             onEditPress={() => router.push('/edit-profile')}

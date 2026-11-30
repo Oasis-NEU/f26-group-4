@@ -8,8 +8,8 @@ export type OnboardingFields = {
   // Address of the selected profile photo.
   profilePicture?: string;
 
-  // Destination the person typed.
-  nextTrip?: string;
+  // Selected dream-trip city, also used by Edit profile.
+  dreamTripCityId?: string;
 
   // Interests typed by the person, saved as a list.
   interests?: string[];

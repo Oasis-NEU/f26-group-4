@@ -1,5 +1,6 @@
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { Icon } from '@/components/ui';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { PlaceDetails } from '@/components/place-details';
 import { usePlace } from '@/hooks/use-places';
@@ -15,9 +16,25 @@ export default function PlacePage() {
   // Loads when the screen opens, and again if the id in the link changes.
   const { data: place, isPending, isError } = usePlace(id);
 
+  const backOptions = {
+    title: 'Place',
+    headerShown: true,
+    headerLeft: () => (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        hitSlop={8}
+        onPress={() => router.canGoBack() ? router.back() : router.replace('/')}
+      >
+        <Icon name="back" size={24} />
+      </Pressable>
+    ),
+  };
+
   if (isPending) {
     return (
       <View style={styles.centered}>
+        <Stack.Screen options={backOptions} />
         <ActivityIndicator />
       </View>
     );
@@ -26,6 +43,7 @@ export default function PlacePage() {
   if (isError || !place) {
     return (
       <View style={styles.centered}>
+        <Stack.Screen options={backOptions} />
         <Text>{isError ? "Couldn't load this place." : 'Place not found.'}</Text>
       </View>
     );

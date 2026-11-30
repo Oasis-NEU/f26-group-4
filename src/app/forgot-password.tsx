@@ -1,11 +1,12 @@
+import { AuthButton as Button } from '@/components/auth-button';
+import { authStyles } from '@/components/auth-styles';
 import { useState } from 'react';
 import { Link } from 'expo-router';
 import * as Linking from 'expo-linking';
-import { Button, ScrollView, StyleSheet, Text } from 'react-native';
+import { ScrollView, Text } from 'react-native';
 
 import { AuthInput } from '@/components/auth-input';
 import { useRequestPasswordReset } from '@/hooks/use-password-reset';
-import { colors } from '@/theme';
 
 export default function ForgotPasswordPage() {
   const requestReset = useRequestPasswordReset();
@@ -48,18 +49,21 @@ export default function ForgotPasswordPage() {
 
   return (
     <ScrollView
+      style={authStyles.screen}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.container}
+      contentContainerStyle={authStyles.container}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
     >
-      <Text style={styles.title}>Forgot password?</Text>
+      <Text style={authStyles.title}>Forgot password?</Text>
 
-      <Text style={styles.description}>
+      <Text style={authStyles.description}>
         Enter your account’s email address and we’ll send you a link to
         choose a new password.
       </Text>
 
-      <AuthInput
+      <AuthInput appearance="outlined"
         label="Email"
         value={email}
         onChangeText={setEmail}
@@ -71,38 +75,13 @@ export default function ForgotPasswordPage() {
         disabled={isBusy}
       />
 
-      <Text style={styles.message} accessibilityLiveRegion="polite">
+      <Text style={authStyles.message} accessibilityLiveRegion="polite">
         {message}
       </Text>
 
-      <Link href="/login" style={styles.link}>
+      <Link href="/login" style={authStyles.link}>
         Back to login
       </Link>
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    padding: 24,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    marginBottom: 16,
-  },
-  description: {
-    fontSize: 16,
-    lineHeight: 24,
-    marginBottom: 24,
-  },
-  message: {
-    marginTop: 16,
-    fontSize: 16,
-  },
-  link: {
-    marginTop: 20,
-    color: colors.link,
-    fontSize: 16,
-  },
-});

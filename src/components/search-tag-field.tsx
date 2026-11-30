@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Icon } from '@/components/ui';
 import { colors, radius, spacing, type } from '@/theme';
@@ -47,6 +47,8 @@ type SearchTagFieldProps = {
   hint?: string;
 
   disabled?: boolean;
+  appearance?: 'default' | 'outlined';
+  keepResultsOnBlur?: boolean;
 };
 
 // How many results to show at once. Any more and the list takes over the page.
@@ -88,6 +90,8 @@ export function SearchTagField({
   multiple = true,
   hint,
   disabled = false,
+  appearance = 'default',
+  keepResultsOnBlur = false,
 }: SearchTagFieldProps) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -108,6 +112,7 @@ export function SearchTagField({
 
   function closeSoon() {
     cancelClose();
+    if (keepResultsOnBlur) return;
     closeTimer.current = setTimeout(() => {
       setIsOpen(false);
       // Clear what was typed too. Half-typed text left behind in a closed box
@@ -135,6 +140,7 @@ export function SearchTagField({
     cancelClose();
     setQuery('');
     setIsOpen(false);
+    if (keepResultsOnBlur) Keyboard.dismiss();
   }
 
   function remove(value: string) {
@@ -145,7 +151,7 @@ export function SearchTagField({
   const notPickedYet: string[] = [];
 
   for (const result of results) {
-    if (!selected.includes(result) && notPickedYet.length < MAX_RESULTS) {
+    if (!selected.includes(result) && (keepResultsOnBlur || notPickedYet.length < MAX_RESULTS)) {
       notPickedYet.push(result);
     }
   }
@@ -188,7 +194,8 @@ export function SearchTagField({
       )}
 
       <TextInput
-        style={styles.input}
+        style={[styles.input, appearance === 'outlined' && styles.outlined]}
+        accessibilityLabel={label}
         value={query}
         onChangeText={setQuery}
         onFocus={() => {
@@ -196,6 +203,9 @@ export function SearchTagField({
           setIsOpen(true);
         }}
         onBlur={closeSoon}
+        returnKeyType="done"
+        submitBehavior="blurAndSubmit"
+        onSubmitEditing={Keyboard.dismiss}
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         editable={!disabled}
@@ -206,7 +216,11 @@ export function SearchTagField({
       {/* The results only show once the box has been tapped, so five of these
           on one screen don't all have a list open underneath them. */}
       {isOpen && (notPickedYet.length > 0 || canAddNew) && (
-        <View style={styles.results}>
+        <ScrollView
+          style={styles.results}
+          nestedScrollEnabled
+          keyboardShouldPersistTaps="handled"
+        >
           {notPickedYet.map((result) => (
             <Pressable
               key={result}
@@ -231,7 +245,7 @@ export function SearchTagField({
               <Text style={styles.addNewText}>Add &ldquo;{typed}&rdquo;</Text>
             </Pressable>
           )}
-        </View>
+        </ScrollView>
       )}
     </View>
   );
@@ -284,7 +298,9 @@ const styles = StyleSheet.create({
     fontSize: type.body,
     color: colors.text,
   },
+  outlined: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, minHeight: 46 },
   results: {
+    maxHeight: 264,
     backgroundColor: colors.fill,
     borderRadius: radius.card,
     marginTop: spacing.sm,

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { AuthButton as Button } from '@/components/auth-button';
+import { authStyles } from '@/components/auth-styles';
+import { type ComponentRef, useRef, useState } from 'react';
 import { Link, router } from 'expo-router';
 import {
-  Button,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -31,6 +32,16 @@ const DEMO_USERS = [
   },
 ];
 
+type LoginField = 'email' | 'password';
+
+function validateLogin(email: string, password: string): Partial<Record<LoginField, string>> {
+  const errors: Partial<Record<LoginField, string>> = {};
+  if (!email.trim()) errors.email = 'Enter your email.';
+  else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) errors.email = 'Enter a valid email address.';
+  if (!password) errors.password = 'Enter your password.';
+  return errors;
+}
+
 export default function LoginPage() {
   const { signIn, signInAsDemoUser } = useSession();
 
@@ -38,49 +49,97 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [message, setMessage] = useState('');
   const [isBusy, setIsBusy] = useState(false);
+  const [attempted, setAttempted] = useState(false);
+  const [credentialsRejected, setCredentialsRejected] = useState(false);
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const positions = useRef({ email: 0, password: 0 });
+  const errors = attempted ? validateLogin(email, password) : {};
+
+  function scrollToField(field: LoginField) {
+    scroll.current?.scrollTo({ y: positions.current[field], animated: true });
+  }
 
   // Successful sign-in lets the root layout open the app.
-  async function run(action: () => Promise<void>, failure: string) {
+  async function run(action: () => Promise<void>, failure: string, passwordLogin = false) {
+    if (isBusy) return;
     setIsBusy(true);
     setMessage('');
+    setCredentialsRejected(false);
 
     try {
       await action();
-    } catch {
-      setMessage(failure);
+    } catch (error) {
+      const code = error && typeof error === 'object' && 'code' in error ? error.code : undefined;
+      if (passwordLogin && code === 'invalid_credentials') {
+        setCredentialsRejected(true);
+        scrollToField('email');
+      } else if (passwordLogin && code === 'email_not_confirmed') {
+        setMessage('Confirm your email before logging in.');
+      } else {
+        setMessage(failure);
+      }
       setIsBusy(false);
     }
   }
 
   function handleLogin() {
-    if (!email.trim() || !password) {
-      setMessage('Please enter your email and password.');
+    if (isBusy) return;
+    setAttempted(true);
+    setMessage('');
+    setCredentialsRejected(false);
+    const validationErrors = validateLogin(email, password);
+    if (validationErrors.email || validationErrors.password) {
+      scrollToField(validationErrors.email ? 'email' : 'password');
       return;
     }
 
-    run(() => signIn(email, password), 'Wrong email or password.');
+    void run(
+      () => signIn(email.trim(), password),
+      "Couldn't log in. Check your connection and try again.",
+      true,
+    );
   }
 
   return (
     <ScrollView
+      ref={scroll}
+      style={authStyles.screen}
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.container}
+      contentContainerStyle={authStyles.container}
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets
     >
-      <Text style={styles.title}>Log in</Text>
+      <Text style={authStyles.title}>Log in</Text>
 
-      <AuthInput
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-      />
+      <View onLayout={({ nativeEvent }) => { positions.current.email = nativeEvent.layout.y; }}>
+        <AuthInput appearance="outlined"
+          label="Email"
+          value={email}
+          onChangeText={(text) => {
+            setEmail(text);
+            setCredentialsRejected(false);
+            setMessage('');
+          }}
+          error={errors.email || (credentialsRejected ? 'Check your email and password.' : undefined)}
+          disabled={isBusy}
+        />
+      </View>
 
-      <AuthInput
-        label="Password"
-        value={password}
-        onChangeText={setPassword}
-        isPassword={true}
-      />
+      <View onLayout={({ nativeEvent }) => { positions.current.password = nativeEvent.layout.y; }}>
+        <AuthInput appearance="outlined"
+          label="Password"
+          value={password}
+          onChangeText={(text) => {
+            setPassword(text);
+            setCredentialsRejected(false);
+            setMessage('');
+          }}
+          isPassword
+          error={errors.password || (credentialsRejected ? 'Email or password is incorrect.' : undefined)}
+          disabled={isBusy}
+        />
+      </View>
 
       <View style={styles.buttons}>
         <Button
@@ -90,6 +149,7 @@ export default function LoginPage() {
         />
 
         <Button
+          secondary
           title="Create account"
           onPress={() => router.push('/create-account')}
           disabled={isBusy}
@@ -103,12 +163,12 @@ export default function LoginPage() {
           accessibilityState={{ disabled: isBusy }}
           style={styles.linkContainer}
         >
-          <Text style={styles.link}>Forgot password?</Text>
+          <Text style={authStyles.link}>Forgot password?</Text>
         </Pressable>
       </Link>
 
       {message ? (
-        <Text style={styles.message} accessibilityLiveRegion="polite">
+        <Text style={authStyles.message} accessibilityRole="alert" accessibilityLiveRegion="polite">
           {message}
         </Text>
       ) : null}

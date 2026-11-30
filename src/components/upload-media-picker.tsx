@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  Button,
+  Pressable,
   Image,
   Platform,
   ScrollView,
@@ -11,6 +11,8 @@ import {
 import * as ImagePicker from 'expo-image-picker';
 
 import type { Media } from '@/types/media';
+import { colors, radius, spacing, type } from '@/theme';
+import { Icon } from '@/components/ui/icon';
 import { AuthInput } from './auth-input';
 
 type PhotoLocation = {
@@ -191,17 +193,23 @@ export function UploadMediaPicker({
     <View style={styles.container}>
       <Text style={styles.heading}>Photos</Text>
 
-      <Button
-        title={isPicking ? 'Opening picker…' : 'Add photos'}
-        onPress={pickMedia}
+      <Pressable
+        accessibilityRole="button"
         disabled={disabled || isPicking}
-      />
+        accessibilityState={{ disabled: disabled || isPicking }}
+        onPress={pickMedia}
+        style={[styles.addPhotos, (disabled || isPicking) && styles.disabled]}
+      >
+        <Icon name="add" color={colors.secondaryText} />
+        <Text style={styles.addText}>{isPicking ? 'Opening picker…' : 'Add photos'}</Text>
+        <Text style={styles.helper}>Show what makes this place special</Text>
+      </Pressable>
 
       <Text accessibilityLiveRegion="polite" style={styles.message}>
         {message}
       </Text>
 
-      <ScrollView horizontal>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         {media.map((item, index) => (
           <View
             key={`${item.url}-${index}`}
@@ -223,17 +231,16 @@ export function UploadMediaPicker({
               <Text>{item.caption}</Text>
             ) : (
               <AuthInput
+                appearance="outlined"
                 label="Caption"
                 value={item.caption ?? ''}
                 onChangeText={(text) => changeCaption(index, text)}
               />
             )}
 
-            <Button
-              title="Remove"
-              onPress={() => removeMedia(index)}
-              disabled={disabled || isPicking}
-            />
+            <Pressable accessibilityRole="button" accessibilityLabel={`Remove photo ${index + 1}`} onPress={() => removeMedia(index)} disabled={disabled || isPicking} style={styles.remove}>
+              <Text style={styles.addText}>Remove photo</Text>
+            </Pressable>
           </View>
         ))}
       </ScrollView>
@@ -242,35 +249,15 @@ export function UploadMediaPicker({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    marginBottom: 20,
-  },
-  heading: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 12,
-  },
-  message: {
-    marginVertical: 8,
-    lineHeight: 20,
-  },
-  card: {
-    width: 200,
-    marginRight: 16,
-  },
-  image: {
-    width: 200,
-    height: 150,
-    borderRadius: 8,
-    marginBottom: 12,
-  },
-  video: {
-    width: 200,
-    height: 150,
-    backgroundColor: '#DDD',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 8,
-    marginBottom: 12,
-  },
+  container: { marginBottom: spacing.lg },
+  heading: { fontSize: type.heading, color: colors.text, fontWeight: '700', marginBottom: spacing.md },
+  addPhotos: { minHeight: 144, borderRadius: radius.card, backgroundColor: colors.secondaryFill, alignItems: 'center', justifyContent: 'center', gap: spacing.sm, padding: spacing.lg },
+  addText: { color: colors.secondaryText, fontSize: type.body, fontWeight: '600' },
+  helper: { color: colors.textMuted, fontSize: type.label, textAlign: 'center' },
+  disabled: { opacity: 0.4 },
+  message: { color: colors.textMuted, fontSize: type.label, marginVertical: spacing.sm, lineHeight: 20 },
+  card: { width: 240, marginRight: spacing.md },
+  image: { width: '100%', height: 180, borderRadius: radius.card, marginBottom: spacing.md },
+  video: { width: '100%', height: 180, backgroundColor: colors.fill, alignItems: 'center', justifyContent: 'center', borderRadius: radius.card, marginBottom: spacing.md },
+  remove: { minHeight: 44, borderRadius: radius.round, backgroundColor: colors.secondaryFill, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.sm },
 });

@@ -1,6 +1,9 @@
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
+import { OnboardingDropdown } from '@/components/onboarding-dropdown';
+import { COUNTRIES } from '@/lib/countries';
+import { colors, radius, spacing, type } from '@/theme';
 import { EditPanelSheet } from '@/components/edit-panel-sheet';
 import { useAddProfileCity, useCitySearch } from '@/hooks/use-cities';
 import type { ProfileCity } from '@/services/profile-cities';
@@ -16,75 +19,159 @@ type EditCityPanelProps = {
   visible: boolean;
   title: string; // "Lives in" or "Dream trip"
   selectedCityId?: string;
+  addLabel?: string;
   onSelect: (city: ProfileCity) => void; // the whole city, so callers don't look it up again
   onClose: () => void;
 };
 
-export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClose }: EditCityPanelProps) {
+export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClose, addLabel = 'Add destination' }: EditCityPanelProps) {
   const [query, setQuery] = useState('');
+  const [isAdding, setIsAdding] = useState(false);
+  const [cityName, setCityName] = useState('');
   const [country, setCountry] = useState('');
   // Every city when the box is empty; the list is small and cached.
-  const results = useCitySearch(query).data ?? [];
+  const citySearch = useCitySearch(query);
+  const results = citySearch.data ?? [];
   const addCity = useAddProfileCity();
 
-  const trimmedName = query.trim();
+  const trimmedName = cityName.trim();
   const trimmedCountry = country.trim();
   const canAdd = trimmedName.length > 0 && trimmedCountry.length > 0;
+
+  function closePanel() {
+    setQuery('');
+    setCountry('');
+    setCityName('');
+    setIsAdding(false);
+    Keyboard.dismiss();
+    addCity.reset();
+    onClose();
+  }
 
   function selectCity(city: ProfileCity) {
     onSelect(city);
     onClose();
     setQuery('');
     setCountry('');
+    setCityName('');
+    setIsAdding(false);
+    Keyboard.dismiss();
     addCity.reset();
   }
 
   function handleAdd() {
-    if (!canAdd) return;
+    if (!canAdd || addCity.isPending) return;
     addCity.mutate({ name: trimmedName, country: trimmedCountry }, { onSuccess: selectCity });
   }
 
   return (
-    <EditPanelSheet visible={visible} title={title} onClose={onClose}>
-      <TextInput
-        style={styles.search}
-        placeholder="Search for a city"
-        value={query}
-        onChangeText={(text) => {
-          setQuery(text);
-          addCity.reset();
-        }}
-        autoCapitalize="words"
-      />
-
-      <FlatList
-        data={results}
-        keyExtractor={(city) => city.id}
-        scrollEnabled={false}
-        ListEmptyComponent={
-          query ? <Text style={styles.empty}>No cities match &quot;{query}&quot;.</Text> : undefined
-        }
-        renderItem={({ item }) => (
-          <Pressable style={styles.row} onPress={() => selectCity(item)}>
-            <Text style={styles.cityName}>{item.name}</Text>
-            <Text style={styles.cityCountry}>{item.country}</Text>
-            {item.id === selectedCityId && <Text style={styles.selectedMark}>✓</Text>}
-          </Pressable>
-        )}
-      />
-
-      {!!query && (
-        <View style={styles.addSection}>
-          <Text style={styles.addLabel}>Can&apos;t find it? Add &quot;{query}&quot;:</Text>
+    <EditPanelSheet
+      visible={visible}
+      title={title}
+      onClose={closePanel}
+      showDone={false}
+      headerContent={
+        <View>
           <TextInput
-            style={styles.countryInput}
-            placeholder="Country"
-            value={country}
+            style={styles.search}
+            accessibilityLabel="Search destinations"
+            placeholder="Search for a city"
+            value={query}
             onChangeText={(text) => {
-              setCountry(text);
+              setQuery(text);
+              setIsAdding(false);
               addCity.reset();
             }}
             autoCapitalize="words"
+            autoCorrect={false}
+            returnKeyType="done"
+            submitBehavior="blurAndSubmit"
+            onSubmitEditing={Keyboard.dismiss}
+          />
+          {isAdding && (
+            <Pressable
+              accessibilityRole="button"
+              style={styles.addAction}
+              onPress={() => {
+                setIsAdding(false);
+                setQuery('');
+                addCity.reset();
+                Keyboard.dismiss();
+              }}
+            >
+              <Text style={styles.addActionText}>← Back to destinations</Text>
+            </Pressable>
+          )}
+          {!isAdding && (
+            <Pressable
+              accessibilityRole="button"
+              style={styles.addAction}
+              onPress={() => {
+                setCityName(query.trim());
+                setIsAdding(true);
+                addCity.reset();
+                Keyboard.dismiss();
+              }}
+            >
+              <Text style={styles.addActionText}>+ {addLabel}</Text>
+            </Pressable>
+          )}
+        </View>
+      }
+    >
+      {!isAdding && (
+        <FlatList
+          data={results}
+          keyExtractor={(city) => city.id}
+          scrollEnabled={false}
+          ListEmptyComponent={
+            citySearch.isPending ? (
+              <Text style={styles.empty}>Loading destinations…</Text>
+            ) : citySearch.isError ? (
+              <Pressable accessibilityRole="button" onPress={() => void citySearch.refetch()}>
+                <Text style={styles.error}>Could not load destinations. Tap to retry.</Text>
+              </Pressable>
+            ) : (
+              <Text style={styles.empty}>No matching destinations. Choose {addLabel.toLowerCase()} to enter one.</Text>
+            )
+          }
+          renderItem={({ item }) => (
+            <Pressable style={styles.row} onPress={() => selectCity(item)}>
+              <Text style={styles.cityName}>{item.name}</Text>
+              <Text style={styles.cityCountry}>{item.country}</Text>
+              {item.id === selectedCityId && <Text style={styles.selectedMark}>✓</Text>}
+            </Pressable>
+          )}
+        />
+
+      )}
+
+      {isAdding && (
+        <View style={styles.addSection}>
+          <Text style={styles.addLabel}>Enter the full city name and choose its country.</Text>
+          <TextInput
+            style={styles.countryInput}
+            accessibilityLabel="City name"
+            placeholder="City name"
+            value={cityName}
+            onChangeText={(text) => {
+              setCityName(text);
+              addCity.reset();
+            }}
+            autoCapitalize="words"
+            returnKeyType="done"
+            submitBehavior="blurAndSubmit"
+            onSubmitEditing={Keyboard.dismiss}
+          />
+          <OnboardingDropdown
+            label="Country"
+            searchable
+            options={COUNTRIES.map((item) => ({ label: item.name, value: item.name }))}
+            value={country}
+            onChange={(value) => {
+              setCountry(value);
+              addCity.reset();
+            }}
           />
           <Pressable
             style={[styles.addButton, !canAdd && styles.addButtonDisabled]}
@@ -92,10 +179,10 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
             disabled={!canAdd || addCity.isPending}
           >
             <Text style={[styles.addButtonText, !canAdd && styles.addButtonTextDisabled]}>
-              {addCity.isPending ? 'Adding…' : `+ Add ${query}${trimmedCountry ? `, ${trimmedCountry}` : ''}`}
+              {addCity.isPending ? 'Adding…' : addLabel}
             </Text>
           </Pressable>
-          {addCity.isError && <Text style={styles.error}>Couldn&apos;t add that city. Try again.</Text>}
+          {addCity.isError && <Text style={styles.error}>Choose a destination from the list. New cities must be verified before they can be added.</Text>}
         </View>
       )}
     </EditPanelSheet>
@@ -103,6 +190,20 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
 }
 
 const styles = StyleSheet.create({
+  addAction: {
+    alignSelf: 'flex-start',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm,
+    backgroundColor: colors.fill,
+    borderRadius: radius.round,
+  },
+  addActionText: {
+    color: colors.link,
+    fontSize: type.body,
+    fontWeight: '600',
+  },
   search: {
     borderWidth: 1,
     borderColor: '#ccc',

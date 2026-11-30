@@ -600,3 +600,7 @@ The session provider consumes recovery links (implicit tokens or PKCE codes), ve
 Before testing email delivery, the project owner must allow the exact reset return URLs in Supabase Authentication → URL Configuration: for this web preview, `http://localhost:8081/reset-password` (use the actual host/port), and for a development build `f26group4://reset-password`. Expo Go URLs depend on the development machine and must be configured separately; localhost links only work on the computer running Expo. No dashboard settings or email templates are changed by this code. Test using a personal test account, not a shared demo account.
 
 Run `node --test tests/recovery-link.test.cjs` for link parser checks. Real email delivery, expired links, cold/warm native links, reset success, and subsequent login still require end-to-end testing against the shared project's configured email provider.
+
+Onboarding’s dream-trip step uses the existing city picker and saves `dreamTripCityId` through `useUpdateProfile()` before calling `finishOnboarding()`. Own and public profile headers display the selected city and country as dream-trip text.
+
+Manual profile destination entry only resolves existing city rows; it no longer inserts unverified names into the shared `cities` catalog. Unknown entries show an error and leave the picker open. Private custom destination storage would require a separate backend design.
