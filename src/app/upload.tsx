@@ -482,12 +482,12 @@ export default function UploadPage() {
         {/* allowNew: type a tag that isn't in the list and it's offered as
             "Add …". The list is meant to grow -- see docs/tags-and-filters.md.
 
-            NEEDS THE MIGRATION: until
-            supabase/migrations/20261121211934_growable_suited_for_tags.sql is
-            pushed, create_review() collects tags with an inner join against
-            suited_for_tags, so a tag that isn't already a row is dropped --
-            quietly, with no error. A new tag typed here will look accepted and
-            won't be on the post. */}
+            Nothing here has to create the tag first. create_review() does it:
+            since
+            supabase/migrations/20261121211934_growable_suited_for_tags.sql
+            (pushed Nov 22) it adds any tag it doesn't recognise instead of
+            dropping it, so this just sends what was typed and one place
+            decides what a tag is. */}
         <SearchTagField
           appearance="outlined"
           keepResultsOnBlur

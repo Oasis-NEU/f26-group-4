@@ -11,30 +11,36 @@ Hiking, Skating, Bachata, Beaches, Cafes, Biking, Boat Rides, Solo, Romantic,
 Adventurous, Unique, Magical — and if the one they want isn't there, they add
 it and it exists for everyone from then on.
 
-## Why you can't add a tag today
+## How adding a tag works (fixed Nov 22)
 
-Three links in a chain, and all three are broken. Worth knowing in this order,
-because fixing the first two without the third just loses people's tags
-silently.
+You can type a tag that doesn't exist yet and it sticks. Three links had to be
+joined up, and the last one was the one that mattered:
 
-1. **The picker doesn't offer it.** `SearchTagField` has an `allowNew` prop
-   that shows an "Add …" row. Upload's pickers don't set it.
+1. **The picker offers it.** `SearchTagField`'s `allowNew` prop shows an
+   "Add …" row. Upload's "Suited for" picker sets it.
 
-2. **Nothing creates the tag.** `addTag()` in `src/services/tags.ts` exists and
-   nothing calls it.
+2. **Nothing in the app creates the tag**, on purpose. The app just sends what
+   was typed, so one place decides what a tag is.
 
-3. **The database drops unknown tags.** This is the real one. In
-   `create_review` (`supabase/migrations/20261108190649_core.sql`):
+3. **The database creates it.** `create_review()` used to collect tags with an
+   **inner join** against `suited_for_tags`, so a tag that wasn't already a row
+   was dropped — no error, the post saved looking fine, minus the tag.
+   `20261121211934_growable_suited_for_tags.sql` replaces that join with
+   `private.collect_suited_for()`, which adds the tag and then uses it.
 
-   ```sql
-   select coalesce(array_agg(distinct t.slug), '{}') into v_tags
-   from public.suited_for_tags t
-   join jsonb_array_elements_text(post -> 'suited_for') as picked(value)
-     on lower(trim(picked.value)) in (t.slug, lower(t.label));
-   ```
+Pushed to the shared project on Nov 22 ([#34]).  Two bugs were caught testing
+it locally first, both worth remembering:
 
-   An **inner join**: a tag that isn't already a row doesn't match, so it's
-   dropped. No error. The post saves looking fine, minus the tag.
+- **Missing `grant execute`.** `core.sql` turns off "everyone may run a new
+  function", and `create_review()` isn't `security definer`, so it calls the
+  new function as the person posting. Without the grant *every* post failed
+  with "permission denied for function collect_suited_for" — not just posts
+  with a new tag. Any new function needs its own grant.
+- **Tag order changed.** The new function returned tags in the order they were
+  picked; the `array_agg(distinct …)` it replaced returned them sorted. It
+  sorts now.
+
+[#34]: https://github.com/Oasis-NEU/f26-group-4/pull/34
 
 ## Decided
 
@@ -47,29 +53,22 @@ silently.
 
 ## Still to do
 
-### Phase 1 — let the list grow
+### Phase 1 — let the list grow — **done**
 
-**The order matters.** Turning the UI on before the migration lands is worse
-than doing nothing: people would type a tag, see it accepted, post, and lose
-it — exactly the silent failure described above, except now we'd have invited
-it.
+The migration is pushed, `src/types/database.ts` is regenerated, and Upload's
+"Suited for" picker keeps what you type. Two things were left open in review:
 
-1. **The migration** — `supabase/migrations/20261121211934_growable_suited_for_tags.sql`.
-   Written, **not pushed and not tested**: pushing migrations is the tech
-   lead's job, and testing needs the local stack (`npx supabase start`, Docker).
-   It adds `is_starter` and `created_by` to `suited_for_tags`, an insert
-   policy matching the one `interests` already has, an `add_suited_for_tag()`
-   function mirroring `add_interest()`, and replaces `create_review()` with
-   the same body apart from the tag-collecting block.
+1. **New tags sort to the front.** They're created with `sort_order` 0, so a
+   tag one person invented sits above the starter ten in every picker. That's
+   backwards. It's also the same problem as "order tags by how much they're
+   used", which was always the plan — a count of how often each slug appears in
+   `places.suited_for` is an aggregate, so it wants its own small migration (a
+   view or a function) rather than counting in the app. **Do them together.**
 
-2. **Then** `allowNew` on Upload's "Suited for" picker — one prop in
-   `src/app/upload.tsx`. Nothing else: with the migration in,
-   `create_review()` creates the tag itself, so the app just sends what was
-   typed and there's one place that decides what a tag is.
-
-3. **Then** order tags by use. Needs a count of how often each slug appears in
-   `places.suited_for` — an aggregate, so it wants its own small migration
-   (a view or a function) rather than counting in the app.
+2. **No length limit on a tag name.** Nothing stops someone pasting a
+   paragraph into the "Add …" row and it becoming a tag forever. A check
+   constraint on `label` is the fix, and the picker should stop it before the
+   post is sent so the person gets told rather than silently trimmed.
 
 ### Phase 2 — fold place type into the same list
 
