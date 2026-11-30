@@ -33,7 +33,12 @@
           "imageWidth": 76
         }
       ],
-      "expo-maps",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Oasis uses your location to show places near you and how far away they are."
+        }
+      ],
       "expo-sqlite",
       "expo-status-bar",
       "expo-web-browser",

@@ -266,3 +266,56 @@ export const icon = {
   strokeWidth: 2,
   size: 22,
 };
+
+// ---------------------------------------------------------------------------
+// MOTION
+// ---------------------------------------------------------------------------
+// The design boards don't cover motion, so these are the app's own rules,
+// started on the Map. Two springs and three durations cover everything:
+//
+//   snappy - small things: pins, chips, pills
+//   soft   - big things: cards and sheets rising into place
+//
+// The springs are already in the shape Reanimated's withSpring() takes:
+//
+//   progress.value = withSpring(1, motion.spring.snappy);
+//
+// Reanimated skips animations on its own when the phone asks for reduced
+// motion, so screens don't need to check that themselves.
+
+export const motion = {
+  spring: {
+    snappy: { damping: 18, stiffness: 260, mass: 1 },
+    soft: { damping: 22, stiffness: 140, mass: 1 },
+  },
+  duration: {
+    fast: 160, // fades and pressed states
+    base: 240, // cross-fades
+    slow: 420, // moves tied to the map camera
+  },
+  stagger: 25, // between things that appear one after another
+};
+
+// ---------------------------------------------------------------------------
+// MAP STYLE
+// ---------------------------------------------------------------------------
+// How Google Maps (Android) draws the base map: paper land, ice water, white
+// roads, grey labels, and no shops or bus stops, so the photo pins are the only
+// loud thing on it. Apple Maps (iOS) can't be restyled like this, so
+// places-map.tsx asks it for its muted look instead.
+//
+// This is Google's map style format (https://mapstyle.withgoogle.com), built
+// from the colours above so it follows them if they change.
+
+export const mapStyle = [
+  { elementType: 'geometry', stylers: [{ color: colors.canvas }] },
+  { elementType: 'labels.icon', stylers: [{ visibility: 'off' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: colors.textMuted }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: colors.canvas }] },
+  { featureType: 'poi', stylers: [{ visibility: 'off' }] },
+  { featureType: 'transit', stylers: [{ visibility: 'off' }] },
+  { featureType: 'road', elementType: 'geometry.fill', stylers: [{ color: colors.card }] },
+  { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: colors.hairline }] },
+  { featureType: 'administrative', elementType: 'geometry.stroke', stylers: [{ color: colors.hairline }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: colors.ice }] },
+];

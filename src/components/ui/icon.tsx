@@ -23,6 +23,7 @@ type IconName =
   | 'bookmark'
   | 'add'
   | 'directions'
+  | 'locate'
   | 'website'
   | 'search'
   | 'home'
@@ -47,6 +48,7 @@ const FEATHER_NAMES = {
   bookmark: 'bookmark',
   add: 'plus',
   directions: 'navigation',
+  locate: 'navigation', // the same arrow as the boards' "850 m away" pill
   website: 'globe',
   search: 'search',
   home: 'home',

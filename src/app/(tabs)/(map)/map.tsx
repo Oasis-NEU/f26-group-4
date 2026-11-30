@@ -1,44 +1,54 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import { Alert, Keyboard, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // THEME CODE -- design system. See the note above the styles at the bottom.
-import { colors, TOP_BUFFER } from '@/theme';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { borderWidth, colors, motion, radius, spacing, TOP_BUFFER, type } from '@/theme';
 
-import { MapPlacePreview } from '@/components/map-place-preview';
-import { PlacesMap, WORLD_CAMERA, type MapCamera } from '@/components/places-map';
+import { MapPlaceCarousel } from '@/components/map-place-carousel';
+import { PlacesMap, WORLD_CAMERA } from '@/components/places-map';
 import { SearchFilterBar } from '@/components/search-filter-bar';
+import { FilterPill, IconButton } from '@/components/ui';
 import { useFollowingIds, useFriendUsernames } from '@/hooks/use-follows';
+import { useMyTagSlugs } from '@/hooks/use-for-you';
 import { useFilterOptions, usePlaces } from '@/hooks/use-places';
 import { useReviewsByUser } from '@/hooks/use-reviews';
 import { useUserId } from '@/hooks/use-session';
+import { useUserLocation } from '@/hooks/use-user-location';
+import { forYouRating } from '@/lib/for-you-rating';
+import { cameraToFit, distanceMeters, type LatLng, type MapCamera } from '@/lib/map-geo';
 import { hasFriendPost, placesInSearchedCountry } from '@/lib/place-search';
 import type { Place } from '@/types/place';
 
-// Map: one photo-stack marker per place. Tapping a marker shows a preview card on this page, and the card's
-// "View details" button opens Place details. See the Map page in the docs.
+// Map: the map fills the screen and the search floats on top of it. Each place
+// is a stack of photos, friends' first; places close together share a pin with
+// a count. Tapping a pin brings up a row of place cards along the bottom, which
+// can be swiped through, and tapping a card opens Place details.
+// See the Map page in the docs (docs/pages/03-map.md).
 
 const NO_PLACES: Place[] = [];
 const NO_USERNAMES: string[] = [];
 
-// Where the map looks when a country is searched: the middle of that country's places,
-// zoomed so they all fit (a single place gets a fixed country-sized zoom).
-function countryCamera(places: Place[]): MapCamera | null {
-  const located = places.filter((p) => p.latitude !== undefined && p.longitude !== undefined);
-  if (located.length === 0) return null;
-  const lats = located.map((p) => p.latitude!);
-  const lngs = located.map((p) => p.longitude!);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs);
-  const maxLng = Math.max(...lngs);
-  const span = Math.max(maxLat - minLat, maxLng - minLng) * 1.6;
-  const zoom = span < 1 ? 5 : Math.min(7, Math.max(3, Math.log2(360 / span)));
-  return { latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2, zoom };
+// How far in the locate button zooms: a city and what's around it.
+const LOCATE_ZOOM = 12;
+// What the cards are assumed to measure until they've measured themselves.
+const CARDS_HEIGHT_GUESS = 140;
+
+// Adds the value if it's missing, removes it if it's there
+function toggle(list: string[], value: string) {
+  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+}
+
+function coordinatesOf(place: Place): LatLng | null {
+  return place.latitude !== undefined && place.longitude !== undefined
+    ? { latitude: place.latitude, longitude: place.longitude }
+    : null;
 }
 
 export default function MapScreen() {
+  const insets = useSafeAreaInsets();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   // Search text and filters; changing any of them loads the matching places, which hides pins that don't match
@@ -81,20 +91,76 @@ export default function MapScreen() {
 
   // Searching a country zooms to it; any other search moves the map to the first match;
   // clearing the search zooms back out.
-  const camera = useMemo<MapCamera>(() => {
+  const searchCamera = useMemo<MapCamera>(() => {
     if (query.trim() && searchedCountryPlaces) {
-      const country = countryCamera(searchedCountryPlaces);
+      const country = cameraToFit(searchedCountryPlaces.flatMap((p) => coordinatesOf(p) ?? []));
       if (country) return country;
     }
-    const first = places[0];
-    const hasCoordinates = first?.latitude !== undefined && first?.longitude !== undefined;
-    return query.trim() && hasCoordinates
-      ? { latitude: first.latitude!, longitude: first.longitude!, zoom: 10 }
-      : WORLD_CAMERA;
+    const first = places[0] ? coordinatesOf(places[0]) : null;
+    return query.trim() && first ? { ...first, zoom: 10 } : WORLD_CAMERA;
   }, [places, query, searchedCountryPlaces]);
 
-  // When the keyboard opens it covers the bottom of the map, so the preview card is lifted by
-  // however much of the map area the keyboard covers.
+  // The locate button takes over the camera until the next search.
+  const [locatedCamera, setLocatedCamera] = useState<MapCamera | null>(null);
+  const camera = locatedCamera ?? searchCamera;
+
+  function changeQuery(text: string) {
+    setQuery(text);
+    setLocatedCamera(null);
+  }
+
+  // Where you are. Nothing is asked until the locate button is tapped.
+  const location = useUserLocation();
+
+  async function locateMe() {
+    const result = await location.locate();
+    if (result.kind === 'found') {
+      setLocatedCamera({ ...result.coords, zoom: LOCATE_ZOOM });
+    } else if (result.kind === 'denied') {
+      Alert.alert('Location is off', 'Turn on location for Oasis in Settings to see places near you and how far away they are.', [
+        { text: 'Not now', style: 'cancel' },
+        { text: 'Open Settings', onPress: () => Linking.openSettings() },
+      ]);
+    } else {
+      Alert.alert("Couldn't find you", 'Check that location services are on, then try again.');
+    }
+  }
+
+  // Metres from you to each place, once your location is known.
+  const distances = useMemo(() => {
+    if (!location.coords) return undefined;
+    const byId = new Map<string, number>();
+    for (const place of places) {
+      const at = coordinatesOf(place);
+      if (at) byId.set(place.id, distanceMeters(location.coords, at));
+    }
+    return byId;
+  }, [places, location.coords]);
+
+  // The cards, in swiping order: nearest first once we know where you are,
+  // otherwise the best For you guess first (the average when there isn't one).
+  // Only places that are on the map get a card.
+  const myTagSlugs = useMyTagSlugs();
+  const cardPlaces = useMemo(() => {
+    const onMap = places.filter((place) => coordinatesOf(place) !== null);
+    if (distances) return onMap.sort((a, b) => (distances.get(a.id) ?? 0) - (distances.get(b.id) ?? 0));
+    const score = (place: Place) => {
+      const guess = forYouRating(place, myTagSlugs);
+      return guess.kind === 'rating' ? guess.value : place.averageRating;
+    };
+    return onMap.sort((a, b) => score(b) - score(a));
+  }, [places, distances, myTagSlugs]);
+
+  // The cards close by themselves if their place was filtered out.
+  const selected = cardPlaces.find((p) => p.id === selectedId);
+
+  // How much of the map the floating controls cover, so the map can keep pins clear of them.
+  const [topChromeHeight, setTopChromeHeight] = useState(insets.top + 110);
+  const [cardsHeight, setCardsHeight] = useState(CARDS_HEIGHT_GUESS);
+  const bottomInset = selected ? cardsHeight + spacing.md * 2 : spacing.md;
+
+  // When the keyboard opens it covers the bottom of the map, so the cards and the
+  // locate button are lifted by however much of the map the keyboard covers.
   const mapAreaRef = useRef<ComponentRef<typeof View>>(null);
   const [keyboardLift, setKeyboardLift] = useState(0);
   useEffect(() => {
@@ -112,51 +178,104 @@ export default function MapScreen() {
     };
   }, []);
 
-  // The card closes by itself if its place was filtered out.
-  const selected = places.find((p) => p.id === selectedId);
+  // The locate button rides up on top of the cards when they're showing.
+  const locateLift = (selected ? cardsHeight + spacing.md : 0) + keyboardLift;
+  const locateStyle = useAnimatedStyle(
+    () => ({ transform: [{ translateY: withSpring(-locateLift, motion.spring.soft) }] }),
+    [locateLift],
+  );
 
   function openDetails(placeId: string) {
     router.push({ pathname: '/place/[id]', params: { id: placeId } });
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <SearchFilterBar
-        query={query}
-        onChangeQuery={setQuery}
-        placeTypes={placeTypes}
-        suitedFor={suitedFor}
-        onChangePlaceTypes={setPlaceTypes}
-        onChangeSuitedFor={setSuitedFor}
-        onlyMine={onlyMine}
-        onChangeOnlyMine={setOnlyMine}
-        onlyFriends={onlyFriends}
-        onChangeOnlyFriends={setOnlyFriends}
-        placeTypeOptions={filterOptions.placeTypes}
-        suitedForOptions={filterOptions.suitedFor}
+    <View ref={mapAreaRef} style={styles.screen} collapsable={false}>
+      {/* The map shows right away; pins are added when they arrive */}
+      <PlacesMap
+        places={places}
+        friendUsernames={friendUsernames}
+        camera={camera}
+        selectedId={selected?.id ?? null}
+        onSelectPlace={setSelectedId}
+        onViewDetails={openDetails}
+        insets={{ top: topChromeHeight, bottom: bottomInset }}
+        showsUserLocation={location.coords !== null}
       />
 
-      {/* The map shows right away; pins are added when they arrive */}
-      <View ref={mapAreaRef} style={styles.mapArea} collapsable={false}>
-        <PlacesMap places={places} friendUsernames={friendUsernames} camera={camera} onSelectPlace={setSelectedId} onViewDetails={openDetails} />
+      {/* Search, filters and place-type pills, floating over the top of the map. Taps between them reach the map. */}
+      <View
+        style={[styles.top, { paddingTop: insets.top + TOP_BUFFER }]}
+        pointerEvents="box-none"
+        onLayout={(event) => setTopChromeHeight(event.nativeEvent.layout.height)}
+      >
+        <SearchFilterBar
+          floating
+          query={query}
+          onChangeQuery={changeQuery}
+          placeholder="Search places or cities"
+          placeTypes={placeTypes}
+          suitedFor={suitedFor}
+          onChangePlaceTypes={setPlaceTypes}
+          onChangeSuitedFor={setSuitedFor}
+          onlyMine={onlyMine}
+          onChangeOnlyMine={setOnlyMine}
+          onlyFriends={onlyFriends}
+          onChangeOnlyFriends={setOnlyFriends}
+          placeTypeOptions={filterOptions.placeTypes}
+          suitedForOptions={filterOptions.suitedFor}
+        />
+
+        {/* The same place types as the filters sheet, one tap away. "All" clears them. */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          style={styles.pillsRow}
+          contentContainerStyle={styles.pills}
+        >
+          <FilterPill surface label="All" selected={placeTypes.length === 0} onPress={() => setPlaceTypes([])} />
+          {filterOptions.placeTypes.map((option) => (
+            <FilterPill
+              surface
+              key={option}
+              label={option}
+              selected={placeTypes.includes(option)}
+              onPress={() => setPlaceTypes(toggle(placeTypes, option))}
+            />
+          ))}
+        </ScrollView>
 
         {!placesQuery.isPending && places.length === 0 && (
           <View style={styles.banner}>
-            <Text>No places match</Text>
-          </View>
-        )}
-
-        {selected && (
-          <View style={[styles.preview, { bottom: 12 + keyboardLift }]}>
-            <MapPlacePreview
-              place={selected}
-              onViewDetails={() => openDetails(selected.id)}
-              onClose={() => setSelectedId(null)}
-            />
+            <Text style={styles.bannerText}>No places match</Text>
           </View>
         )}
       </View>
-    </SafeAreaView>
+
+      {/* On web the map is a list, so there's nothing to centre on. */}
+      {Platform.OS !== 'web' && (
+        <Animated.View style={[styles.locate, locateStyle]}>
+          <View style={styles.floatingButton}>
+            <IconButton name="locate" accessibilityLabel="Show where I am" onPress={locateMe} />
+          </View>
+        </Animated.View>
+      )}
+
+      {selected && (
+        <View style={[styles.cards, { bottom: spacing.md + keyboardLift }]} pointerEvents="box-none">
+          <MapPlaceCarousel
+            places={cardPlaces}
+            selectedId={selected.id}
+            friendUsernames={friendUsernames}
+            distances={distances}
+            onSelect={setSelectedId}
+            onOpen={openDetails}
+            onHeight={setCardsHeight}
+          />
+        </View>
+      )}
+    </View>
   );
 }
 
@@ -172,25 +291,52 @@ export default function MapScreen() {
 // ---------------------------------------------------------------------------
 const styles = StyleSheet.create({
   screen: {
-    paddingTop: TOP_BUFFER,
     flex: 1,
+    backgroundColor: colors.canvas,
   },
-  mapArea: {
-    flex: 1,
+  top: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    gap: spacing.sm,
+  },
+  pillsRow: {
+    flexGrow: 0,
+  },
+  pills: {
+    paddingHorizontal: spacing.page,
+    gap: spacing.sm,
   },
   banner: {
-    position: 'absolute',
-    top: 12,
     alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: colors.background,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.round,
+    borderWidth: borderWidth.hairline,
+    borderColor: colors.hairline,
+    backgroundColor: colors.card,
   },
-  preview: {
+  bannerText: {
+    fontSize: type.label,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  locate: {
     position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 12,
+    right: spacing.page,
+    bottom: spacing.lg,
+  },
+  // The white button gets the search field's hairline, so it stands out on a pale map.
+  floatingButton: {
+    borderRadius: radius.round,
+    borderWidth: borderWidth.hairline,
+    borderColor: colors.hairline,
+    backgroundColor: colors.card,
+  },
+  cards: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
   },
 });

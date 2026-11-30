@@ -7,16 +7,16 @@ import { Avatar } from '@/components/avatar';
 import { CollectionCard } from '@/components/collection-card';
 import { ConfirmModal } from '@/components/confirm-modal';
 import { NotifyBell } from '@/components/notify-bell';
-import { PlacesMap, WORLD_CAMERA } from '@/components/places-map';
 import { ProfileBadges } from '@/components/profile-badges';
 import { AVATAR_OVERLAP, hasVisibleCover, ProfileCover } from '@/components/profile-cover';
 import { ProfileHeader } from '@/components/profile-header';
 import { ProfileInterests } from '@/components/profile-interests';
+import { ProfileMap } from '@/components/profile-map';
 import { ProfilePosts, type ProfilePostSummary } from '@/components/profile-posts';
 import { ProfileSkeleton } from '@/components/profile-skeleton';
 import { ProfileStats } from '@/components/profile-stats';
 import { SectionHeading } from '@/components/ui';
-import { colors, radius, spacing, type } from '@/theme';
+import { colors, spacing, type } from '@/theme';
 import { useBlockUser } from '@/hooks/use-settings';
 import { useProfileCity } from '@/hooks/use-cities';
 import { useCollectionsForProfile } from '@/hooks/use-collections';
@@ -52,6 +52,8 @@ export default function UserProfilePage() {
   const myUserId = useUserId();
   const [activeTab, setActiveTab] = useState<ProfileTab>('collections');
   const [isBlockOpen, setIsBlockOpen] = useState(false);
+  // While a finger is on the Map tab's map, the page stops scrolling so the drag moves the map.
+  const [touchingMap, setTouchingMap] = useState(false);
 
   // Your own avatar (e.g. in a list of followers) opens the real Profile tab
   // instead of a read-only copy of the same thing.
@@ -154,7 +156,7 @@ export default function UserProfilePage() {
 
   return (
     <SafeAreaView style={styles.screen} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={!touchingMap}>
         <ProfileCover
           coverMode={profile.coverMode}
           coverImage={profile.coverImage}
@@ -248,15 +250,12 @@ export default function UserProfilePage() {
               <Text style={styles.message}>No collections yet.</Text>
             ))}
 
-          {activeTab === 'map' && (
-            <View style={styles.mapTab}>
-              {places.length > 0 ? (
-                <PlacesMap places={places} camera={WORLD_CAMERA} onSelectPlace={() => {}} onViewDetails={openPlace} />
-              ) : (
-                <Text style={styles.message}>No places on the map yet.</Text>
-              )}
-            </View>
-          )}
+          {activeTab === 'map' &&
+            (places.length > 0 ? (
+              <ProfileMap places={places} onOpenPlace={openPlace} onTouchingChange={setTouchingMap} />
+            ) : (
+              <Text style={styles.message}>No places on the map yet.</Text>
+            ))}
 
           {activeTab === 'badges' && <ProfileBadges reviews={reviews} goals={profile.goals} profileId={profile.id} isOwnProfile={false} />}
         </View>
@@ -337,10 +336,5 @@ const styles = StyleSheet.create({
   },
   collectionsList: {
     gap: spacing.md,
-  },
-  mapTab: {
-    height: 360,
-    borderRadius: radius.card,
-    overflow: 'hidden',
   },
 });

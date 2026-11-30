@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 
 import { Button, FilterPill, IconButton, SearchField, SectionHeading } from '@/components/ui';
-import { colors, letterSpacing, radius, spacing, type } from '@/theme';
+import { borderWidth, colors, letterSpacing, radius, spacing, type } from '@/theme';
 
 // The search field with a round filters button beside it. The button opens a
 // sheet of filters (place type and suited for).
@@ -30,6 +30,9 @@ type SearchFilterBarProps = {
   onlyFriends?: boolean;
   onChangeOnlyFriends?: (value: boolean) => void;
   right?: ReactNode; // optional extra button after the filters button, e.g. the Upload `+`
+  // Floating over the Map: the white filters button gets the same hairline as the
+  // search field, so it doesn't melt into a pale map. Off on Explore.
+  floating?: boolean;
 };
 
 // Adds the value if it's missing, removes it if it's there
@@ -52,6 +55,7 @@ export function SearchFilterBar({
   onlyFriends,
   onChangeOnlyFriends,
   right,
+  floating = false,
 }: SearchFilterBarProps) {
   const [open, setOpen] = useState(false);
   const activeCount = placeTypes.length + suitedFor.length + (onlyMine ? 1 : 0) + (onlyFriends ? 1 : 0);
@@ -62,7 +66,7 @@ export function SearchFilterBar({
         <SearchField value={query} onChangeText={onChangeQuery} placeholder={placeholder} />
       </View>
 
-      <View>
+      <View style={floating && styles.floatingButton}>
         <IconButton
           name="filter"
           accessibilityLabel={activeCount > 0 ? `Filters, ${activeCount} on` : 'Filters'}
@@ -163,6 +167,11 @@ const styles = StyleSheet.create({
   },
   search: {
     flex: 1,
+  },
+  floatingButton: {
+    borderRadius: radius.round,
+    borderWidth: borderWidth.hairline,
+    borderColor: colors.hairline,
   },
   count: {
     position: 'absolute',

@@ -7,59 +7,67 @@
 | **Route** | `/map` |
 | **File** | `src/app/(tabs)/(map)/map.tsx` |
 | **Navigator** | Tab: "Map" |
-| **Status** | Placeholder |
+| **Status** | Built: base map, pins, clusters, cards and locate (week 1 of the map plan) |
 
 ## Where it sits in navigation
 
 - **Reached from:** the tab bar.
-- **Goes to:** tap a pin to show a popup card *on this page* (not a new route). The card's "View details" button opens Place details (`router.push('/place/' + id)`).
+- **Goes to:** tapping a pin brings up a row of place cards *on this page* (not a new route). Tapping the middle card opens Place details (`router.push('/place/' + id)`).
 
-## Sketch → what we build
+## What's on the page
 
-| Sketch | Build |
-| ------ | ----- |
-| Search pill and ▽ at the top | `SearchFilterBar`, the same one as the Feed. Filters hide pins that don't match. Searching a city moves the map to it. |
-| Big circle | Full-screen map that starts zoomed all the way out, so you see the globe |
-| Teardrop | One pin per place, placed at its `latitude` and `longitude` |
-| Rectangle next to the pin | **Preview card:** small cover image, name, "City, Country", `RatingStars`, and a "View details" button. Tap the map or an ✕ to close it. |
+| Piece | What it does |
+| ----- | ------------ |
+| Map | Fills the screen, under the status bar. Apple Maps' muted look on iOS (`mapType="mutedStandard"`), the paper style from `mapStyle` in `src/theme.ts` on Android. Always light, with no shops, bus stops or compass, so the photo pins are the only loud thing on it. |
+| Search | `SearchFilterBar` with `floating`, over the top of the map. Searching a city moves the map to it; searching a country fits its places; clearing zooms back out. |
+| Place-type pills | A row of `FilterPill`s under the search: "All" plus every place type. They change the same filter as the ▽ sheet, one tap away. |
+| Pins | `MapPin`: up to three photos stacked like polaroids, friends' photos first. A pink ring means someone you follow posted it, a blue star means a For you guess of 4.5 or more, and the corner chip is the average rating. |
+| Clusters | Pins that would overlap share one, with a black count. Tapping it zooms until they separate; places on the same spot show their cards instead. |
+| Cards | `MapPlaceCarousel` of `MapPlaceCard`s, springing up from the bottom when a pin is tapped. Swiping to a card selects that place and the map follows. Each card has the photo, a save button, where it is, all three ratings, and which friends posted it. |
+| Locate | A round button at the bottom right. The first tap asks for location ("while using the app" only), then shows the blue dot, flies there, and orders the cards nearest first with "850 m away" on each. It rides up above the cards when they show. |
 
-The sketch draws the card next to the pin. A card along the bottom of the map is easier and looks the same on iOS and Android. Either is fine.
+The selected pin always gets its own marker and fans its photos out. On iOS the map's centre moves so it sits above the cards; on Android `mapPadding` does that.
+
+## Files
+
+| File | Job |
+| ---- | --- |
+| `src/components/places-map.tsx` | The map: base look, markers, clustering, camera moves. Falls back to a list of cards when the native map isn't available (web). |
+| `src/components/map-pin.tsx` | One pin's look, and its pop-in and fan animations (iOS). |
+| `src/components/map-place-card.tsx` | The place card, shared by the carousel, the Profile map and the web list. |
+| `src/components/map-place-carousel.tsx` | The swipeable row of cards. |
+| `src/components/profile-map.tsx` | The Profile and user Map tabs: the same pins, zoomed to fit someone's places, with the card under the map. |
+| `src/lib/map-geo.ts` | The maths: distances, clustering, camera centring. Tested in `tests/map-geo.test.cjs`. |
+| `src/hooks/use-user-location.ts` | Asks for location and remembers where the phone is. |
 
 ## Map library
 
-The recommended Expo module is **`expo-maps`**. It uses Apple Maps on iOS (`AppleMaps.View`) and Google Maps on Android (`GoogleMaps.View`). From the SDK 57 docs:
+The app uses **react-native-maps**: Apple Maps on iOS, Google Maps on Android.
 
-- **It doesn't work in Expo Go.** You need a development build: `npx expo run:ios` or `npx expo run:android` locally, or `eas build --profile development` in the cloud. Anyone testing in Expo Go will see the fallback described below.
-- **It's in alpha,** so expect breaking changes when we update the SDK.
-- **No web support.** On web, show a list of places instead.
-- **Android needs a Google Maps API key** in `app.json` under `android.config.googleMaps.apiKey`.
-- **Tapping a pin on iOS** (`onMarkerClick`) needs iOS 18 or newer, so use an iOS 18+ simulator.
-- **Globe:** the docs don't promise a 3D globe when you zoom out. On iOS, `properties.elevation: REALISTIC` gives a 3D map.
-
-**First step:** build a small test map on iOS and Android, zoom all the way out, and check whether it looks enough like a globe. If a real globe on every platform is a must, `@rnmapbox/maps` has a globe view, but it needs a Mapbox account and token. Decide after the test.
-
-Fallback: when the native map isn't available (web or Expo Go), show a simple list of places that links to Place details, so the tab never crashes.
+- **It's included in Expo Go**, so the map works without a development build.
+- **Markers can be any React view**, which the photo stacks need. `expo-maps` only takes images as markers, so it was removed.
+- **Android outside Expo Go needs a Google Maps key**, set through the `react-native-maps` config plugin (`androidGoogleMapsApiKey`), read from an environment variable in `app.config.js`. It isn't set up yet.
+- **Google Maps draws Android markers as snapshots.** A marker's picture is only retaken while `tracksViewChanges` is on, so `places-map.tsx` turns it on until the photos load and briefly when a pin is selected. That's also why the pin animations only run on iOS.
+- **Location** uses `expo-location`. The iOS permission text is in `app.json` (the `expo-location` plugin), so development builds need rebuilding once to pick it up.
 
 ## Data
 
-- `getPlaces(filters)` provides the pins.
-- `Place` needs `latitude` and `longitude`, which is a type change in the [README](README.md#type-changes). Add coordinates to all the mock places.
-- The `Map` type in root `types.ts` (`geotag`, `isPinned`, `previewImage`) isn't needed if pins come from `Place`.
-
-## Components
-
-| Component | Status |
-| --------- | ------ |
-| `MapPin` | Rewrite as `MapPlacePreview`, the popup card. Pins themselves are data passed to the map's `markers` prop, not components. The current version uses web HTML. |
-| `SearchFilterBar`, `RatingStars` | Shared |
+- `usePlaces(filters)` provides the pins, the same as before.
+- `Place` has `latitude` and `longitude`; a place without them stays off the map and gets no card.
+- The For you star uses `forYouRating()` from `src/lib/for-you-rating.ts` and your interests (`useMyTagSlugs()`).
+- Friends' photos and rings come from `useFriendUsernames()`.
 
 ## States
 
-- **Loading:** show the map right away and add pins when they arrive.
-- **No matches:** a small "No places match" banner over the map.
-- **Map not available:** the fallback list.
+- **Loading:** the map shows right away and pins pop in when they arrive.
+- **No matches:** a small "No places match" pill under the search.
+- **Location refused:** an alert with a link to Settings. Nothing else changes.
+- **Map not available (web):** the places as a list of cards.
 
-## Open questions
+## Next (week 2 of the map plan)
 
-- Should we show where you are? That needs location permission (`expo-maps` has `useLocationPermissions`). It isn't needed for v1.
-- Should nearby pins group into one bubble when there are many places? Later.
+- A lens switch for Everyone, Friends and You, which replaces the "my posts" and "friends' posts" filters in the sheet.
+- "Search this area" after panning, and fitting the map to search results.
+- Replay your year on the You lens.
+- Friends who are travelling, shown at their city.
+- "View on map" from a collection.

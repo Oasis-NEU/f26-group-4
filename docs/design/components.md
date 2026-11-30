@@ -200,7 +200,7 @@ A photo card, then:
 ![Place row and post](reference/components/place-row-and-post.png)
 
 **Crops:** [components/place-row-and-post.png](reference/components/place-row-and-post.png) (top)
-**Built by:** `saved-place-row.tsx`. `search-result-card.tsx` and `map-place-preview.tsx` are rows too and should match it.
+**Built by:** `saved-place-row.tsx`. `search-result-card.tsx` and `map-place-card.tsx` are rows too and should match it.
 
 Sizes scaled down from the sheet:
 
