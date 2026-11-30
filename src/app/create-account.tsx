@@ -8,6 +8,7 @@ import { Keyboard, ScrollView, Text, View } from 'react-native';
 import { AuthInput } from '@/components/auth-input';
 import { useCheckUsername } from '@/hooks/use-profiles';
 import { useSession } from '@/hooks/use-session';
+import { KeyboardSafeView } from '@/components/ui';
 
 // The database's rule for usernames (supabase/migrations, profiles.username).
 const USERNAME_PATTERN = /^[a-z0-9._]{3,30}$/;
@@ -110,51 +111,52 @@ export default function CreateAccountPage() {
 
   return (
     // On iOS the header is see-through, so this keeps the content from starting underneath it.
-    <ScrollView
-      ref={scroll}
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-      style={authStyles.screen}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={authStyles.container}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={authStyles.title}>Create an account</Text>
+    <KeyboardSafeView>
+      <ScrollView
+        ref={scroll}
+        keyboardDismissMode="on-drag"
+        style={authStyles.screen}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={authStyles.container}
+        keyboardShouldPersistTaps="handled"
+      >
+        <Text style={authStyles.title}>Create an account</Text>
 
-      {fields.map(({ key, label, setValue }) => (
-        <View key={key} onLayout={({ nativeEvent }) => { positions.current[key] = nativeEvent.layout.y; }}>
-          <AuthInput appearance="outlined"
-            label={label}
-            value={values[key]}
-            onChangeText={(text) => {
-              setValue(text);
-              setServerErrors((current) => {
-                const next = { ...current };
-                delete next[key];
-                return next;
-              });
-              setMessage('');
-            }}
-            isPassword={key === 'password' || key === 'confirmPassword'}
-            error={errors[key]}
-            disabled={isBusy}
-          />
-        </View>
-      ))}
+        {fields.map(({ key, label, setValue }) => (
+          <View key={key} onLayout={({ nativeEvent }) => { positions.current[key] = nativeEvent.layout.y; }}>
+            <AuthInput appearance="outlined"
+              label={label}
+              value={values[key]}
+              onChangeText={(text) => {
+                setValue(text);
+                setServerErrors((current) => {
+                  const next = { ...current };
+                  delete next[key];
+                  return next;
+                });
+                setMessage('');
+              }}
+              isPassword={key === 'password' || key === 'confirmPassword'}
+              error={errors[key]}
+              disabled={isBusy}
+            />
+          </View>
+        ))}
 
-      <Button
-        title={isBusy ? 'Creating account…' : 'Create account'}
-        onPress={handleCreateAccount}
-        disabled={isBusy}
-      />
+        <Button
+          title={isBusy ? 'Creating account…' : 'Create account'}
+          onPress={handleCreateAccount}
+          disabled={isBusy}
+        />
 
-      <Text style={authStyles.message} accessibilityLiveRegion="polite">
-        {message}
-      </Text>
+        <Text style={authStyles.message} accessibilityLiveRegion="polite">
+          {message}
+        </Text>
 
-      <Link href="/login" style={authStyles.link}>
-        Already have an account? Log in
-      </Link>
-    </ScrollView>
+        <Link href="/login" style={authStyles.link}>
+          Already have an account? Log in
+        </Link>
+      </ScrollView>
+    </KeyboardSafeView>
   );
 }

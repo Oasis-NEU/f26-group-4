@@ -7,6 +7,7 @@ import { AuthButton } from '@/components/auth-button';
 import { authStyles } from '@/components/auth-styles';
 import { useSession } from '@/hooks/use-session';
 import { colors, spacing, type } from '@/theme';
+import { KeyboardSafeView } from '@/components/ui';
 
 export default function ResetPasswordPage() {
   const {
@@ -61,54 +62,55 @@ export default function ResetPasswordPage() {
   }
 
   return (
-    <ScrollView
-      style={authStyles.screen}
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={authStyles.container}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View style={styles.form}>
-        <Text style={authStyles.title}>Reset password</Text>
+    <KeyboardSafeView>
+      <ScrollView
+        style={authStyles.screen}
+        keyboardDismissMode="on-drag"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={authStyles.container}
+        keyboardShouldPersistTaps="handled"
+      >
+        <View style={styles.form}>
+          <Text style={authStyles.title}>Reset password</Text>
 
-        {saved ? (
-          <Text style={styles.body} accessibilityLiveRegion="polite">
-            Your password has been changed. Return to login and use your new password.
-          </Text>
-        ) : recoveryReady ? (
-          <>
-            <Text style={styles.body}>Choose a new password with at least 6 characters.</Text>
-            {!isBusy && (
-              <>
-                <AuthInput appearance="outlined" label="New password" value={password} onChangeText={setPassword} isPassword />
-                <AuthInput appearance="outlined" label="Confirm new password" value={confirmation} onChangeText={setConfirmation} isPassword />
-              </>
-            )}
-            <AuthButton
-              title={isBusy ? 'Saving…' : 'Save password'}
-              onPress={handleSave}
-              disabled={isBusy}
-            />
-          </>
-        ) : (
-          <Text style={styles.body} accessibilityRole="alert">
-            {recoveryError || 'This reset link is invalid or expired. Return to login and request a new link using Forgot password.'}
-          </Text>
-        )}
+          {saved ? (
+            <Text style={styles.body} accessibilityLiveRegion="polite">
+              Your password has been changed. Return to login and use your new password.
+            </Text>
+          ) : recoveryReady ? (
+            <>
+              <Text style={styles.body}>Choose a new password with at least 6 characters.</Text>
+              {!isBusy && (
+                <>
+                  <AuthInput appearance="outlined" label="New password" value={password} onChangeText={setPassword} isPassword />
+                  <AuthInput appearance="outlined" label="Confirm new password" value={confirmation} onChangeText={setConfirmation} isPassword />
+                </>
+              )}
+              <AuthButton
+                title={isBusy ? 'Saving…' : 'Save password'}
+                onPress={handleSave}
+                disabled={isBusy}
+              />
+            </>
+          ) : (
+            <Text style={styles.body} accessibilityRole="alert">
+              {recoveryError || 'This reset link is invalid or expired. Return to login and request a new link using Forgot password.'}
+            </Text>
+          )}
 
-        {message ? (
-          <Text style={styles.body} accessibilityRole="alert">{message}</Text>
-        ) : null}
+          {message ? (
+            <Text style={styles.body} accessibilityRole="alert">{message}</Text>
+          ) : null}
 
-        <AuthButton
-          title={saved ? 'Return to login' : 'Cancel and return to login'}
-          secondary
-          onPress={handleLeave}
-          disabled={isBusy}
-        />
-      </View>
-    </ScrollView>
+          <AuthButton
+            title={saved ? 'Return to login' : 'Cancel and return to login'}
+            secondary
+            onPress={handleLeave}
+            disabled={isBusy}
+          />
+        </View>
+      </ScrollView>
+    </KeyboardSafeView>
   );
 }
 

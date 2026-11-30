@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { KeyboardSafeView } from '@/components/ui';
 import { useFollowerIds } from '@/hooks/use-follows';
 import { useProfilesByIds } from '@/hooks/use-profiles';
 import { useUserId } from '@/hooks/use-session';
@@ -33,38 +34,40 @@ export default function CloseFriendsScreen() {
   });
 
   return (
-    <View style={styles.screen}>
-      <Text style={styles.note}>Nobody else can see this list, not even the people on it.</Text>
+    <KeyboardSafeView>
+      <View style={styles.screen}>
+        <Text style={styles.note}>Nobody else can see this list, not even the people on it.</Text>
 
-      <TextInput style={styles.search} placeholder="Search your followers" value={query} onChangeText={setQuery} />
+        <TextInput style={styles.search} placeholder="Search your followers" value={query} onChangeText={setQuery} />
 
-      <FlatList
-        data={visibleFollowers}
-        keyExtractor={(follower) => follower.id}
-        contentContainerStyle={styles.list}
-        ListEmptyComponent={<Text style={styles.empty}>No followers match &quot;{query}&quot;.</Text>}
-        renderItem={({ item }) => {
-          const isCloseFriend = closeFriendIds.includes(item.id);
-          return (
-            <View style={styles.row}>
-              <Avatar name={item.name} username={item.username} uri={item.profilePicture} userId={item.id} avatarHue={item.avatarHue} size={44} />
-              <View style={styles.rowText}>
-                <Text style={styles.name}>{item.name}</Text>
-                <Text style={styles.username}>@{item.username}</Text>
+        <FlatList
+          data={visibleFollowers}
+          keyExtractor={(follower) => follower.id}
+          contentContainerStyle={styles.list}
+          ListEmptyComponent={<Text style={styles.empty}>No followers match &quot;{query}&quot;.</Text>}
+          renderItem={({ item }) => {
+            const isCloseFriend = closeFriendIds.includes(item.id);
+            return (
+              <View style={styles.row}>
+                <Avatar name={item.name} username={item.username} uri={item.profilePicture} userId={item.id} avatarHue={item.avatarHue} size={44} />
+                <View style={styles.rowText}>
+                  <Text style={styles.name}>{item.name}</Text>
+                  <Text style={styles.username}>@{item.username}</Text>
+                </View>
+                <Pressable
+                  style={[styles.toggleButton, isCloseFriend && styles.toggleButtonActive]}
+                  onPress={() => toggle(item.id)}
+                >
+                  <Text style={[styles.toggleText, isCloseFriend && styles.toggleTextActive]}>
+                    {isCloseFriend ? '✓ Close friend' : '+ Add'}
+                  </Text>
+                </Pressable>
               </View>
-              <Pressable
-                style={[styles.toggleButton, isCloseFriend && styles.toggleButtonActive]}
-                onPress={() => toggle(item.id)}
-              >
-                <Text style={[styles.toggleText, isCloseFriend && styles.toggleTextActive]}>
-                  {isCloseFriend ? '✓ Close friend' : '+ Add'}
-                </Text>
-              </Pressable>
-            </View>
-          );
-        }}
-      />
-    </View>
+            );
+          }}
+        />
+      </View>
+    </KeyboardSafeView>
   );
 }
 

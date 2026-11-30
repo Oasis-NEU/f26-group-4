@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Switch, Text, Tex
 
 import { SearchTagField } from '@/components/search-tag-field';
 import { TagPicker } from '@/components/tag-picker';
-import { Button, Icon } from '@/components/ui';
+import { Button, Icon, KeyboardSafeView } from '@/components/ui';
 import { useCitySearch } from '@/hooks/use-cities';
 import { useCreateCollection, useRulesAbove } from '@/hooks/use-collections';
 import { useFilterOptions } from '@/hooks/use-places';
@@ -167,203 +167,205 @@ export default function NewCollectionPage() {
   const regionOptions = showAllRegions ? REGION_NAMES : BROAD_REGIONS;
 
   return (
-    <ScrollView
-      // On iOS the header is see-through, so this keeps the content from
-      // starting underneath it -- same as Place and Collection.
-      contentInsetAdjustmentBehavior="automatic"
-      style={styles.page}
-      contentContainerStyle={styles.pageContent}
-      keyboardShouldPersistTaps="handled"
-    >
-      {/* The header title. It's set here rather than in a layout because this
-          screen lives in every tab's stack, so there's no single layout that
-          owns it. */}
-      <Stack.Screen options={{
-        title: 'New collection',
-        headerLeft: () => (
-          <Pressable onPress={leaveScreen} disabled={isSaving} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
-            <Icon name="back" size={24} />
-          </Pressable>
-        ),
-      }} />
-
-      {/* --- The whole thing, for most people --- */}
-
-      <Text style={styles.label}>Name</Text>
-      <TextInput
-        style={styles.nameInput}
-        value={name}
-        onChangeText={setName}
-        placeholder={'Like “Bars in Japan” or “Weekend hikes”'}
-        placeholderTextColor={colors.textMuted}
-        autoFocus
-        editable={!isSaving}
-        returnKeyType="done"
-      />
-
-      {ancestorLimits !== '' && (
-        <View style={styles.limitBox}>
-          <Text style={styles.limitText}>
-            Only places {ancestorLimits} can land in here, because of the collection this one
-            sits inside.
-          </Text>
-        </View>
-      )}
-
-      <View style={styles.switchRow}>
-        <View style={styles.switchText}>
-          <Text style={styles.switchLabel}>Keep this collection private</Text>
-          <Text style={styles.hint}>Only you can see it. It won&apos;t show on your profile.</Text>
-        </View>
-        <Switch value={isPrivate ?? privateByDefault} onValueChange={setIsPrivate} disabled={isSaving} />
-      </View>
-
-      {/* --- Everything else, folded away --- */}
-
-      <Pressable
-        onPress={() => setShowAutoAdd(!isAutoAddOpen)}
-        accessibilityRole="button"
-        accessibilityState={{ expanded: isAutoAddOpen }}
-        style={styles.foldRow}
+    <KeyboardSafeView>
+      <ScrollView
+        // On iOS the header is see-through, so this keeps the content from
+        // starting underneath it -- same as Place and Collection.
+        contentInsetAdjustmentBehavior="automatic"
+        style={styles.page}
+        contentContainerStyle={styles.pageContent}
+        keyboardShouldPersistTaps="handled"
       >
-        <View style={styles.switchText}>
-          <Text style={styles.switchLabel}>Add places automatically</Text>
-          <Text style={styles.hintNoGap}>
-            {summary === ''
-              ? 'Fill it from what you save — cafes, anywhere in Europe, bars in Japan.'
-              : summary}
-          </Text>
-        </View>
-        <Icon name={isAutoAddOpen ? 'close' : 'add'} size={20} color={colors.textMuted} />
-      </Pressable>
+        {/* The header title. It's set here rather than in a layout because this
+            screen lives in every tab's stack, so there's no single layout that
+            owns it. */}
+        <Stack.Screen options={{
+          title: 'New collection',
+          headerLeft: () => (
+            <Pressable onPress={leaveScreen} disabled={isSaving} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+              <Icon name="back" size={24} />
+            </Pressable>
+          ),
+        }} />
 
-      {isAutoAddOpen && (
-        <View style={styles.foldContents}>
-          <Text style={styles.hint}>
-            Pick nothing and you&apos;ll add places yourself. A kind of place and a where means
-            both: &ldquo;Bars in Japan&rdquo;. Two of the same kind means either: &ldquo;Europe or
-            Japan&rdquo;.
-          </Text>
+        {/* --- The whole thing, for most people --- */}
 
-          <TagPicker
-            label="Region"
-            options={regionOptions}
-            selected={regions}
-            onChange={setRegions}
-            multiple
-            disabled={isSaving}
-          />
-          <Pressable onPress={() => setShowAllRegions(!showAllRegions)} accessibilityRole="button">
-            <Text style={styles.link}>{showAllRegions ? 'Show fewer regions' : 'Show all regions'}</Text>
-          </Pressable>
-
-          <View style={styles.gap} />
-
-          <SearchTagField
-            label="Country"
-            placeholder="Search countries"
-            selected={countries}
-            onChange={setCountries}
-            options={COUNTRY_NAMES}
-            disabled={isSaving}
-          />
-
-          <SearchTagField
-            label="City"
-            placeholder="Search cities"
-            hint="Type any city. We only suggest the ones the app already knows."
-            selected={cities}
-            onChange={setCities}
-            options={cityNames}
-            allowNew
-            disabled={isSaving}
-          />
-
-          <SearchTagField
-            label="Kind of place"
-            placeholder="Cafe, museum, garden…"
-            selected={placeTypes}
-            onChange={setPlaceTypes}
-            options={filterOptions.placeTypes}
-            disabled={isSaving}
-          />
-
-          <SearchTagField
-            label="Best suited for"
-            placeholder="Solo, adventure, budget…"
-            hint="The same tags people pick when they post a place, and as their own interests."
-            selected={vibes}
-            onChange={setVibes}
-            options={suitedForOptions}
-            disabled={isSaving}
-          />
-
-          {summary !== '' && (
-            <View style={styles.summaryBox}>
-              <Text style={styles.summaryLabel}>This collection is for</Text>
-              <Text style={styles.summaryText}>{summary}</Text>
-            </View>
-          )}
-
-          {hasRules && (
-            <View style={styles.switchGroup}>
-              <View style={styles.switchRow}>
-                <View style={styles.switchText}>
-                  <Text style={styles.switchLabel}>Add matching places from now on</Text>
-                  <Text style={styles.hint}>
-                    A place can be in more than one collection, so it still lands in your others
-                    too. Take one out by hand and it stays out.
-                  </Text>
-                </View>
-                <Switch value={autoAdd} onValueChange={setAutoAdd} disabled={isSaving} />
-              </View>
-
-              <View style={styles.switchRow}>
-                <View style={styles.switchText}>
-                  <Text style={styles.switchLabel}>
-                    Add the {matchingPlaces.length}{' '}
-                    {matchingPlaces.length === 1
-                      ? 'place that already matches'
-                      : 'places that already match'}
-                  </Text>
-                  <Text style={styles.hint}>
-                    {matchingPlaces.length === 0
-                      ? 'Nothing you’ve saved matches yet.'
-                      : matchingPlaces
-                          .slice(0, 3)
-                          .map((place) => place.name)
-                          .join(', ') + (matchingPlaces.length > 3 ? ' and more' : '')}
-                  </Text>
-                </View>
-                <Switch
-                  value={addExistingMatches}
-                  onValueChange={setAddExistingMatches}
-                  disabled={isSaving || matchingPlaces.length === 0}
-                />
-              </View>
-            </View>
-          )}
-        </View>
-      )}
-
-      {errorMessage !== '' && <Text style={styles.error}>{errorMessage}</Text>}
-
-      <View style={styles.actions}>
-        <Button
-          label={isSaving ? 'Creating…' : 'Create'}
-          align="stretch"
-          onPress={handleCreate}
-          disabled={name.trim() === '' || isSaving}
+        <Text style={styles.label}>Name</Text>
+        <TextInput
+          style={styles.nameInput}
+          value={name}
+          onChangeText={setName}
+          placeholder={'Like “Bars in Japan” or “Weekend hikes”'}
+          placeholderTextColor={colors.textMuted}
+          autoFocus
+          editable={!isSaving}
+          returnKeyType="done"
         />
-        <Button
-          label="Cancel"
-          variant="secondary"
-          align="stretch"
-          onPress={leaveScreen}
-          disabled={isSaving}
-        />
-      </View>
-    </ScrollView>
+
+        {ancestorLimits !== '' && (
+          <View style={styles.limitBox}>
+            <Text style={styles.limitText}>
+              Only places {ancestorLimits} can land in here, because of the collection this one
+              sits inside.
+            </Text>
+          </View>
+        )}
+
+        <View style={styles.switchRow}>
+          <View style={styles.switchText}>
+            <Text style={styles.switchLabel}>Keep this collection private</Text>
+            <Text style={styles.hint}>Only you can see it. It won&apos;t show on your profile.</Text>
+          </View>
+          <Switch value={isPrivate ?? privateByDefault} onValueChange={setIsPrivate} disabled={isSaving} />
+        </View>
+
+        {/* --- Everything else, folded away --- */}
+
+        <Pressable
+          onPress={() => setShowAutoAdd(!isAutoAddOpen)}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: isAutoAddOpen }}
+          style={styles.foldRow}
+        >
+          <View style={styles.switchText}>
+            <Text style={styles.switchLabel}>Add places automatically</Text>
+            <Text style={styles.hintNoGap}>
+              {summary === ''
+                ? 'Fill it from what you save — cafes, anywhere in Europe, bars in Japan.'
+                : summary}
+            </Text>
+          </View>
+          <Icon name={isAutoAddOpen ? 'close' : 'add'} size={20} color={colors.textMuted} />
+        </Pressable>
+
+        {isAutoAddOpen && (
+          <View style={styles.foldContents}>
+            <Text style={styles.hint}>
+              Pick nothing and you&apos;ll add places yourself. A kind of place and a where means
+              both: &ldquo;Bars in Japan&rdquo;. Two of the same kind means either: &ldquo;Europe or
+              Japan&rdquo;.
+            </Text>
+
+            <TagPicker
+              label="Region"
+              options={regionOptions}
+              selected={regions}
+              onChange={setRegions}
+              multiple
+              disabled={isSaving}
+            />
+            <Pressable onPress={() => setShowAllRegions(!showAllRegions)} accessibilityRole="button">
+              <Text style={styles.link}>{showAllRegions ? 'Show fewer regions' : 'Show all regions'}</Text>
+            </Pressable>
+
+            <View style={styles.gap} />
+
+            <SearchTagField
+              label="Country"
+              placeholder="Search countries"
+              selected={countries}
+              onChange={setCountries}
+              options={COUNTRY_NAMES}
+              disabled={isSaving}
+            />
+
+            <SearchTagField
+              label="City"
+              placeholder="Search cities"
+              hint="Type any city. We only suggest the ones the app already knows."
+              selected={cities}
+              onChange={setCities}
+              options={cityNames}
+              allowNew
+              disabled={isSaving}
+            />
+
+            <SearchTagField
+              label="Kind of place"
+              placeholder="Cafe, museum, garden…"
+              selected={placeTypes}
+              onChange={setPlaceTypes}
+              options={filterOptions.placeTypes}
+              disabled={isSaving}
+            />
+
+            <SearchTagField
+              label="Best suited for"
+              placeholder="Solo, adventure, budget…"
+              hint="The same tags people pick when they post a place, and as their own interests."
+              selected={vibes}
+              onChange={setVibes}
+              options={suitedForOptions}
+              disabled={isSaving}
+            />
+
+            {summary !== '' && (
+              <View style={styles.summaryBox}>
+                <Text style={styles.summaryLabel}>This collection is for</Text>
+                <Text style={styles.summaryText}>{summary}</Text>
+              </View>
+            )}
+
+            {hasRules && (
+              <View style={styles.switchGroup}>
+                <View style={styles.switchRow}>
+                  <View style={styles.switchText}>
+                    <Text style={styles.switchLabel}>Add matching places from now on</Text>
+                    <Text style={styles.hint}>
+                      A place can be in more than one collection, so it still lands in your others
+                      too. Take one out by hand and it stays out.
+                    </Text>
+                  </View>
+                  <Switch value={autoAdd} onValueChange={setAutoAdd} disabled={isSaving} />
+                </View>
+
+                <View style={styles.switchRow}>
+                  <View style={styles.switchText}>
+                    <Text style={styles.switchLabel}>
+                      Add the {matchingPlaces.length}{' '}
+                      {matchingPlaces.length === 1
+                        ? 'place that already matches'
+                        : 'places that already match'}
+                    </Text>
+                    <Text style={styles.hint}>
+                      {matchingPlaces.length === 0
+                        ? 'Nothing you’ve saved matches yet.'
+                        : matchingPlaces
+                            .slice(0, 3)
+                            .map((place) => place.name)
+                            .join(', ') + (matchingPlaces.length > 3 ? ' and more' : '')}
+                    </Text>
+                  </View>
+                  <Switch
+                    value={addExistingMatches}
+                    onValueChange={setAddExistingMatches}
+                    disabled={isSaving || matchingPlaces.length === 0}
+                  />
+                </View>
+              </View>
+            )}
+          </View>
+        )}
+
+        {errorMessage !== '' && <Text style={styles.error}>{errorMessage}</Text>}
+
+        <View style={styles.actions}>
+          <Button
+            label={isSaving ? 'Creating…' : 'Create'}
+            align="stretch"
+            onPress={handleCreate}
+            disabled={name.trim() === '' || isSaving}
+          />
+          <Button
+            label="Cancel"
+            variant="secondary"
+            align="stretch"
+            onPress={leaveScreen}
+            disabled={isSaving}
+          />
+        </View>
+      </ScrollView>
+    </KeyboardSafeView>
   );
 }
 

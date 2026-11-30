@@ -7,6 +7,7 @@ import { ScrollView, Text } from 'react-native';
 
 import { AuthInput } from '@/components/auth-input';
 import { useRequestPasswordReset } from '@/hooks/use-password-reset';
+import { KeyboardSafeView } from '@/components/ui';
 
 export default function ForgotPasswordPage() {
   const requestReset = useRequestPasswordReset();
@@ -48,40 +49,41 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <ScrollView
-      style={authStyles.screen}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={authStyles.container}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-    >
-      <Text style={authStyles.title}>Forgot password?</Text>
+    <KeyboardSafeView>
+      <ScrollView
+        style={authStyles.screen}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={authStyles.container}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <Text style={authStyles.title}>Forgot password?</Text>
 
-      <Text style={authStyles.description}>
-        Enter your account’s email address and we’ll send you a link to
-        choose a new password.
-      </Text>
+        <Text style={authStyles.description}>
+          Enter your account’s email address and we’ll send you a link to
+          choose a new password.
+        </Text>
 
-      <AuthInput appearance="outlined"
-        label="Email"
-        value={email}
-        onChangeText={setEmail}
-      />
+        <AuthInput appearance="outlined"
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+        />
 
-      <Button
-        title={isBusy ? 'Sending…' : 'Send reset link'}
-        onPress={handleSendLink}
-        disabled={isBusy}
-      />
+        <Button
+          title={isBusy ? 'Sending…' : 'Send reset link'}
+          onPress={handleSendLink}
+          disabled={isBusy}
+        />
 
-      <Text style={authStyles.message} accessibilityLiveRegion="polite">
-        {message}
-      </Text>
+        <Text style={authStyles.message} accessibilityLiveRegion="polite">
+          {message}
+        </Text>
 
-      <Link href="/login" style={authStyles.link}>
-        Back to login
-      </Link>
-    </ScrollView>
+        <Link href="/login" style={authStyles.link}>
+          Back to login
+        </Link>
+      </ScrollView>
+    </KeyboardSafeView>
   );
 }

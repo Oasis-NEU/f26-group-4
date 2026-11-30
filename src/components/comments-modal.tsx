@@ -2,9 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import {
   FlatList,
-  KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -12,6 +10,7 @@ import {
   View,
 } from 'react-native';
 
+import { KeyboardSafeView } from '@/components/ui';
 import { useAddReviewComment, useReviewComments } from '@/hooks/use-reviews';
 
 type CommentsModalProps = {
@@ -38,7 +37,9 @@ export function CommentsModal({ reviewId, onClose }: CommentsModalProps) {
   return (
     <Modal visible animationType="slide" transparent onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close comments" />
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      {/* fill={false}: the backdrop above takes the whole screen, so this
+          sizes to the sheet and sits at the bottom. */}
+      <KeyboardSafeView fill={false}>
       <View style={styles.sheet}>
         <View style={styles.header}>
           <Text style={styles.title}>Comments</Text>
@@ -106,7 +107,7 @@ export function CommentsModal({ reviewId, onClose }: CommentsModalProps) {
           </Pressable>
         </View>
       </View>
-      </KeyboardAvoidingView>
+      </KeyboardSafeView>
     </Modal>
   );
 }

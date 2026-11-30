@@ -13,6 +13,7 @@ import {
 import { AuthInput } from '@/components/auth-input';
 import { DEMO_LOGINS_ENABLED, useSession } from '@/hooks/use-session';
 import { colors, radius, spacing, type } from '@/theme';
+import { KeyboardSafeView } from '@/components/ui';
 
 const DEMO_USERS = [
   {
@@ -101,108 +102,109 @@ export default function LoginPage() {
   }
 
   return (
-    <ScrollView
-      ref={scroll}
-      style={authStyles.screen}
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={[authStyles.container, styles.centered]}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-    >
-      <Stack.Screen options={{ headerShown: false }} />
-      <Text accessibilityRole="header" style={styles.brand}>Vamo</Text>
-      <Text accessibilityRole="header" style={[authStyles.title, styles.heading]}>Log in to Vamo</Text>
-      <Text style={styles.subtitle}>Your next discovery starts here.</Text>
+    <KeyboardSafeView>
+      <ScrollView
+        ref={scroll}
+        style={authStyles.screen}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[authStyles.container, styles.centered]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+      >
+        <Stack.Screen options={{ headerShown: false }} />
+        <Text accessibilityRole="header" style={styles.brand}>Vamo</Text>
+        <Text accessibilityRole="header" style={[authStyles.title, styles.heading]}>Log in to Vamo</Text>
+        <Text style={styles.subtitle}>Your next discovery starts here.</Text>
 
-      <View onLayout={({ nativeEvent }) => { positions.current.email = nativeEvent.layout.y; }}>
-        <AuthInput appearance="outlined"
-          label="Email"
-          value={email}
-          onChangeText={(text) => {
-            setEmail(text);
-            setCredentialsRejected(false);
-            setMessage('');
-          }}
-          error={errors.email || (credentialsRejected ? 'Check your email and password.' : undefined)}
-          disabled={isBusy}
-        />
-      </View>
+        <View onLayout={({ nativeEvent }) => { positions.current.email = nativeEvent.layout.y; }}>
+          <AuthInput appearance="outlined"
+            label="Email"
+            value={email}
+            onChangeText={(text) => {
+              setEmail(text);
+              setCredentialsRejected(false);
+              setMessage('');
+            }}
+            error={errors.email || (credentialsRejected ? 'Check your email and password.' : undefined)}
+            disabled={isBusy}
+          />
+        </View>
 
-      <View onLayout={({ nativeEvent }) => { positions.current.password = nativeEvent.layout.y; }}>
-        <AuthInput appearance="outlined"
-          label="Password"
-          value={password}
-          onChangeText={(text) => {
-            setPassword(text);
-            setCredentialsRejected(false);
-            setMessage('');
-          }}
-          isPassword
-          error={errors.password || (credentialsRejected ? 'Email or password is incorrect.' : undefined)}
-          disabled={isBusy}
-        />
-      </View>
+        <View onLayout={({ nativeEvent }) => { positions.current.password = nativeEvent.layout.y; }}>
+          <AuthInput appearance="outlined"
+            label="Password"
+            value={password}
+            onChangeText={(text) => {
+              setPassword(text);
+              setCredentialsRejected(false);
+              setMessage('');
+            }}
+            isPassword
+            error={errors.password || (credentialsRejected ? 'Email or password is incorrect.' : undefined)}
+            disabled={isBusy}
+          />
+        </View>
 
-      <Link href="/forgot-password" asChild>
-        <Pressable
-          accessibilityRole="link"
-          disabled={isBusy}
-          accessibilityState={{ disabled: isBusy }}
-          style={styles.linkContainer}
-        >
-          <Text style={styles.linkText}>Forgot password?</Text>
-        </Pressable>
-      </Link>
-
-      <Button
-        title={isBusy ? 'Logging in…' : 'Log in'}
-        onPress={handleLogin}
-        disabled={isBusy}
-      />
-      <View style={styles.signupRow}>
-        <Text style={styles.signupPrompt}>New to Vamo?</Text>
-        <Link href="/create-account" asChild>
-          <Pressable accessibilityRole="link" disabled={isBusy} accessibilityState={{ disabled: isBusy }} style={styles.signupLink}>
-            <Text style={styles.linkText}>Create account</Text>
+        <Link href="/forgot-password" asChild>
+          <Pressable
+            accessibilityRole="link"
+            disabled={isBusy}
+            accessibilityState={{ disabled: isBusy }}
+            style={styles.linkContainer}
+          >
+            <Text style={styles.linkText}>Forgot password?</Text>
           </Pressable>
         </Link>
-      </View>
 
-      {message ? (
-        <Text style={authStyles.message} accessibilityRole="alert" accessibilityLiveRegion="polite">
-          {message}
-        </Text>
-      ) : null}
-
-      {DEMO_LOGINS_ENABLED && (
-        <View style={styles.demo}>
-          <Text style={styles.demoHeading}>Demo: continue as</Text>
-
-          {DEMO_USERS.map((demoUser) => (
-            <Pressable
-              key={demoUser.username}
-              accessibilityRole="button"
-              accessibilityLabel={`Continue as ${demoUser.name}`}
-              disabled={isBusy}
-              onPress={() =>
-                run(
-                  () => signInAsDemoUser(demoUser.username),
-                  `Couldn't sign in as ${demoUser.name}. Has the demo data been loaded (npm run demo:reset)?`,
-                )
-              }
-              style={({ pressed }) => [
-                styles.demoUser,
-                pressed && styles.demoUserPressed,
-              ]}
-            >
-              <Text style={styles.demoName}>{demoUser.name}</Text>
-              <Text style={styles.demoBlurb}>{demoUser.blurb}</Text>
+        <Button
+          title={isBusy ? 'Logging in…' : 'Log in'}
+          onPress={handleLogin}
+          disabled={isBusy}
+        />
+        <View style={styles.signupRow}>
+          <Text style={styles.signupPrompt}>New to Vamo?</Text>
+          <Link href="/create-account" asChild>
+            <Pressable accessibilityRole="link" disabled={isBusy} accessibilityState={{ disabled: isBusy }} style={styles.signupLink}>
+              <Text style={styles.linkText}>Create account</Text>
             </Pressable>
-          ))}
+          </Link>
         </View>
-      )}
-    </ScrollView>
+
+        {message ? (
+          <Text style={authStyles.message} accessibilityRole="alert" accessibilityLiveRegion="polite">
+            {message}
+          </Text>
+        ) : null}
+
+        {DEMO_LOGINS_ENABLED && (
+          <View style={styles.demo}>
+            <Text style={styles.demoHeading}>Demo: continue as</Text>
+
+            {DEMO_USERS.map((demoUser) => (
+              <Pressable
+                key={demoUser.username}
+                accessibilityRole="button"
+                accessibilityLabel={`Continue as ${demoUser.name}`}
+                disabled={isBusy}
+                onPress={() =>
+                  run(
+                    () => signInAsDemoUser(demoUser.username),
+                    `Couldn't sign in as ${demoUser.name}. Has the demo data been loaded (npm run demo:reset)?`,
+                  )
+                }
+                style={({ pressed }) => [
+                  styles.demoUser,
+                  pressed && styles.demoUserPressed,
+                ]}
+              >
+                <Text style={styles.demoName}>{demoUser.name}</Text>
+                <Text style={styles.demoBlurb}>{demoUser.blurb}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </ScrollView>
+    </KeyboardSafeView>
   );
 }
 

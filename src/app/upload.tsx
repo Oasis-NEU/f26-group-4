@@ -18,6 +18,7 @@ import { AuthInput } from '@/components/auth-input';
 import { DiscardChangesModal } from '@/components/discard-changes-modal';
 import { RatingStars } from '@/components/rating-stars';
 import { SearchTagField } from '@/components/search-tag-field';
+import { KeyboardSafeView } from '@/components/ui';
 import { UploadMediaPicker } from '@/components/upload-media-picker';
 import { useSession } from '@/hooks/use-session';
 import { useCitySearch } from '@/hooks/use-cities';
@@ -372,276 +373,277 @@ export default function UploadPage() {
   }
 
   return (
-    <ScrollView
-      ref={scrollView}
-      style={styles.screen}
-      keyboardDismissMode="on-drag"
-      automaticallyAdjustKeyboardInsets
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={styles.container}
-      keyboardShouldPersistTaps="handled"
-    >
-      <Text style={styles.title}>{isLinkedPlace ? 'Write a review' : 'New post'}</Text>
-
-      <Text style={styles.hint}>
-        {isLinkedPlace
-          ? 'Fields marked * are required.'
-          : 'Share a place worth discovering. Fields marked * are required.'}
-      </Text>
-
-      {/* Which place this is about, when you came here from its page. It's
-          shown rather than typed because the place already exists -- its name
-          and location aren't yours to change from here. */}
-      {isLinkedPlace && (
-        <View style={styles.linkedPlace}>
-          <Text style={styles.linkedPlaceLabel}>You&apos;re reviewing</Text>
-          {place ? (
-            <>
-              <Text style={styles.linkedPlaceName}>{place.name}</Text>
-              <Text style={styles.linkedPlaceWhere}>
-                {place.city}, {place.country} · {place.placeType}
-              </Text>
-            </>
-          ) : (
-            <Text style={styles.linkedPlaceWhere}>Loading…</Text>
-          )}
-        </View>
-      )}
-
-      {hasErrors && (
-        <Text accessibilityRole="alert" style={styles.errorBanner}>
-          Please complete the highlighted fields below.
-        </Text>
-      )}
-
-      <View
-        style={{ pointerEvents: isPosting ? 'none' : 'auto' }}
-        accessibilityElementsHidden={isPosting}
-        importantForAccessibility={
-          isPosting ? 'no-hide-descendants' : 'auto'
-        }
+    <KeyboardSafeView>
+      <ScrollView
+        ref={scrollView}
+        style={styles.screen}
+        keyboardDismissMode="on-drag"
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={styles.container}
+        keyboardShouldPersistTaps="handled"
       >
-        <UploadMediaPicker
-          media={fields.media}
-          disabled={busy}
-          onChange={(media) => {
-            updateField('media', media);
+        <Text style={styles.title}>{isLinkedPlace ? 'Write a review' : 'New post'}</Text>
 
-            if (media.length === 0) {
-              setLocationMessage(locationHint);
-            }
-          }}
-          onPhotoLocation={fillPhotoLocation}
-        />
-
-        <FieldError message={errors.media} />
-
-        <Text
-          accessibilityLiveRegion="polite"
-          style={styles.hint}
-        >
-          {locationMessage}
+        <Text style={styles.hint}>
+          {isLinkedPlace
+            ? 'Fields marked * are required.'
+            : 'Share a place worth discovering. Fields marked * are required.'}
         </Text>
 
-        {!isLinkedPlace && (
-          <>
-        <Text style={styles.sectionTitle}>Place details</Text>
-
-        {textFields.map(({ key, label }) => (
-          <View key={key}>
-            <AuthInput
-              appearance="outlined"
-              error={errors[key]}
-              disabled={isPosting}
-              label={label}
-              value={fields[key]}
-              onChangeText={(text) => updateField(key, text)}
-            />
-
+        {/* Which place this is about, when you came here from its page. It's
+            shown rather than typed because the place already exists -- its name
+            and location aren't yours to change from here. */}
+        {isLinkedPlace && (
+          <View style={styles.linkedPlace}>
+            <Text style={styles.linkedPlaceLabel}>You&apos;re reviewing</Text>
+            {place ? (
+              <>
+                <Text style={styles.linkedPlaceName}>{place.name}</Text>
+                <Text style={styles.linkedPlaceWhere}>
+                  {place.city}, {place.country} · {place.placeType}
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.linkedPlaceWhere}>Loading…</Text>
+            )}
           </View>
-        ))}
-
-        <SearchTagField
-          appearance="outlined"
-          showAllResults
-          label="City *"
-          placeholder="Search cities"
-          hint="Choose a city or enter its full name."
-          multiple={false}
-          allowNew
-          selected={fields.city === '' ? [] : [fields.city]}
-          onChange={(selected) => updateField('city', selected[0] ?? '')}
-          options={cityNames}
-          disabled={isPosting}
-        />
-
-        <FieldError message={errors.city} />
-
-        <SearchTagField
-          appearance="outlined"
-          showAllResults
-          label="Country *"
-          placeholder="Search countries"
-          multiple={false}
-          selected={fields.country === '' ? [] : [fields.country]}
-          onChange={(selected) => updateField('country', selected[0] ?? '')}
-          options={COUNTRY_NAMES}
-          disabled={isPosting}
-        />
-
-        <FieldError message={errors.country} />
-          </>
         )}
 
-        <Text style={styles.sectionTitle}>Your experience</Text>
-
-        <RatingStars
-          rating={fields.rating}
-          onChange={(rating) => updateField('rating', rating)}
-        />
-
-        <FieldError message={errors.rating} />
-
-        <Text style={styles.label}>Your post *</Text>
-
-        <TextInput
-          accessibilityLabel="Your post, required"
-          style={[
-            styles.review,
-            errors.reviewText ? styles.invalidInput : undefined,
-          ]}
-          placeholderTextColor={colors.textMuted}
-          multiline
-          editable={!isPosting}
-          placeholder="What was your experience?"
-          value={fields.reviewText}
-          onChangeText={(text) =>
-            updateField('reviewText', text)
-          }
-        />
-
-        <FieldError message={errors.reviewText} />
-
-        {!isLinkedPlace && (
-          <>
-            <SearchTagField
-              appearance="outlined"
-              showAllResults
-              label="Place type *"
-              placeholder="Cafe, museum, garden…"
-              hint="Pick one."
-              multiple={false}
-              selected={fields.placeType ? [fields.placeType] : []}
-              onChange={(selected) =>
-                updateField('placeType', selected[0] ?? '')
-              }
-              options={filterOptions.placeTypes}
-              disabled={isPosting}
-            />
-
-            <FieldError message={errors.placeType} />
-          </>
-        )}
-
-        {/* allowNew: type a tag that isn't in the list and it's offered as
-            "Add …". The list is meant to grow -- see docs/tags-and-filters.md.
-
-            Nothing here has to create the tag first. create_review() does it:
-            since
-            supabase/migrations/20261121211934_growable_suited_for_tags.sql
-            (pushed Nov 22) it adds any tag it doesn't recognise instead of
-            dropping it, so this just sends what was typed and one place
-            decides what a tag is. */}
-        <SearchTagField
-          appearance="outlined"
-          showAllResults
-          label="Suited for — optional"
-          placeholder="Solo, adventure, budget…"
-          hint="Help people with similar interests discover this place."
-          selected={fields.suitedFor}
-          onChange={(selected) =>
-            updateField('suitedFor', selected)
-          }
-          options={suitedForOptions}
-          allowNew
-          disabled={isPosting}
-        />
-      </View>
-
-      {!!submitError && (
-        <Text accessibilityRole="alert" style={styles.errorBanner}>
-          {submitError}
-        </Text>
-      )}
-
-      {previewValidated && (
-        <Text accessibilityLiveRegion="polite" style={styles.hint}>
-          Your form passed validation. Preview mode does not publish posts.
-        </Text>
-      )}
-
-      <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{
-            disabled: busy,
-            busy: isPosting,
-          }}
-          disabled={busy}
-          onPress={handlePost}
-          style={({ pressed }) => [
-            styles.postButton,
-            styles.actionButton,
-            busy ? styles.disabledButton : undefined,
-            pressed && !busy ? styles.pressedButton : undefined,
-          ]}
-        >
-          {isPosting && <ActivityIndicator color={colors.textOnDark} />}
-
-          <Text style={styles.postButtonText}>
-            {isPosting
-              ? 'Posting…'
-              : isFindingLocation
-                ? 'Finding location…'
-                : submitError
-                  ? 'Try again'
-                  : 'Post'}
+        {hasErrors && (
+          <Text accessibilityRole="alert" style={styles.errorBanner}>
+            Please complete the highlighted fields below.
           </Text>
-        </Pressable>
+        )}
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: isPosting }}
-          disabled={isPosting}
-          onPress={cancelPost}
-          style={({ pressed }) => [
-            styles.postButton,
-            styles.actionButton,
-            styles.cancelButton,
-            isPosting && styles.disabledButton,
-            pressed && styles.pressedButton,
-          ]}
+        <View
+          style={{ pointerEvents: isPosting ? 'none' : 'auto' }}
+          accessibilityElementsHidden={isPosting}
+          importantForAccessibility={
+            isPosting ? 'no-hide-descendants' : 'auto'
+          }
         >
-          <Text style={[styles.postButtonText, styles.cancelText]}>Cancel</Text>
-        </Pressable>
+          <UploadMediaPicker
+            media={fields.media}
+            disabled={busy}
+            onChange={(media) => {
+              updateField('media', media);
 
-      </View>
-      <DiscardChangesModal
-        visible={showDiscard}
-        title="Discard this post?"
-        onKeepEditing={() => {
-          pendingExit.current = null;
-          setShowDiscard(false);
-        }}
-        onDiscard={() => {
-          latestLookup.current += 1;
-          setDiscarded(true);
-          setShowDiscard(false);
-          pendingExit.current?.();
-          pendingExit.current = null;
-        }}
-      />
-    </ScrollView>
+              if (media.length === 0) {
+                setLocationMessage(locationHint);
+              }
+            }}
+            onPhotoLocation={fillPhotoLocation}
+          />
+
+          <FieldError message={errors.media} />
+
+          <Text
+            accessibilityLiveRegion="polite"
+            style={styles.hint}
+          >
+            {locationMessage}
+          </Text>
+
+          {!isLinkedPlace && (
+            <>
+          <Text style={styles.sectionTitle}>Place details</Text>
+
+          {textFields.map(({ key, label }) => (
+            <View key={key}>
+              <AuthInput
+                appearance="outlined"
+                error={errors[key]}
+                disabled={isPosting}
+                label={label}
+                value={fields[key]}
+                onChangeText={(text) => updateField(key, text)}
+              />
+
+            </View>
+          ))}
+
+          <SearchTagField
+            appearance="outlined"
+            showAllResults
+            label="City *"
+            placeholder="Search cities"
+            hint="Choose a city or enter its full name."
+            multiple={false}
+            allowNew
+            selected={fields.city === '' ? [] : [fields.city]}
+            onChange={(selected) => updateField('city', selected[0] ?? '')}
+            options={cityNames}
+            disabled={isPosting}
+          />
+
+          <FieldError message={errors.city} />
+
+          <SearchTagField
+            appearance="outlined"
+            showAllResults
+            label="Country *"
+            placeholder="Search countries"
+            multiple={false}
+            selected={fields.country === '' ? [] : [fields.country]}
+            onChange={(selected) => updateField('country', selected[0] ?? '')}
+            options={COUNTRY_NAMES}
+            disabled={isPosting}
+          />
+
+          <FieldError message={errors.country} />
+            </>
+          )}
+
+          <Text style={styles.sectionTitle}>Your experience</Text>
+
+          <RatingStars
+            rating={fields.rating}
+            onChange={(rating) => updateField('rating', rating)}
+          />
+
+          <FieldError message={errors.rating} />
+
+          <Text style={styles.label}>Your post *</Text>
+
+          <TextInput
+            accessibilityLabel="Your post, required"
+            style={[
+              styles.review,
+              errors.reviewText ? styles.invalidInput : undefined,
+            ]}
+            placeholderTextColor={colors.textMuted}
+            multiline
+            editable={!isPosting}
+            placeholder="What was your experience?"
+            value={fields.reviewText}
+            onChangeText={(text) =>
+              updateField('reviewText', text)
+            }
+          />
+
+          <FieldError message={errors.reviewText} />
+
+          {!isLinkedPlace && (
+            <>
+              <SearchTagField
+                appearance="outlined"
+                showAllResults
+                label="Place type *"
+                placeholder="Cafe, museum, garden…"
+                hint="Pick one."
+                multiple={false}
+                selected={fields.placeType ? [fields.placeType] : []}
+                onChange={(selected) =>
+                  updateField('placeType', selected[0] ?? '')
+                }
+                options={filterOptions.placeTypes}
+                disabled={isPosting}
+              />
+
+              <FieldError message={errors.placeType} />
+            </>
+          )}
+
+          {/* allowNew: type a tag that isn't in the list and it's offered as
+              "Add …". The list is meant to grow -- see docs/tags-and-filters.md.
+
+              Nothing here has to create the tag first. create_review() does it:
+              since
+              supabase/migrations/20261121211934_growable_suited_for_tags.sql
+              (pushed Nov 22) it adds any tag it doesn't recognise instead of
+              dropping it, so this just sends what was typed and one place
+              decides what a tag is. */}
+          <SearchTagField
+            appearance="outlined"
+            showAllResults
+            label="Suited for — optional"
+            placeholder="Solo, adventure, budget…"
+            hint="Help people with similar interests discover this place."
+            selected={fields.suitedFor}
+            onChange={(selected) =>
+              updateField('suitedFor', selected)
+            }
+            options={suitedForOptions}
+            allowNew
+            disabled={isPosting}
+          />
+        </View>
+
+        {!!submitError && (
+          <Text accessibilityRole="alert" style={styles.errorBanner}>
+            {submitError}
+          </Text>
+        )}
+
+        {previewValidated && (
+          <Text accessibilityLiveRegion="polite" style={styles.hint}>
+            Your form passed validation. Preview mode does not publish posts.
+          </Text>
+        )}
+
+        <View style={styles.actions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{
+              disabled: busy,
+              busy: isPosting,
+            }}
+            disabled={busy}
+            onPress={handlePost}
+            style={({ pressed }) => [
+              styles.postButton,
+              styles.actionButton,
+              busy ? styles.disabledButton : undefined,
+              pressed && !busy ? styles.pressedButton : undefined,
+            ]}
+          >
+            {isPosting && <ActivityIndicator color={colors.textOnDark} />}
+
+            <Text style={styles.postButtonText}>
+              {isPosting
+                ? 'Posting…'
+                : isFindingLocation
+                  ? 'Finding location…'
+                  : submitError
+                    ? 'Try again'
+                    : 'Post'}
+            </Text>
+          </Pressable>
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isPosting }}
+            disabled={isPosting}
+            onPress={cancelPost}
+            style={({ pressed }) => [
+              styles.postButton,
+              styles.actionButton,
+              styles.cancelButton,
+              isPosting && styles.disabledButton,
+              pressed && styles.pressedButton,
+            ]}
+          >
+            <Text style={[styles.postButtonText, styles.cancelText]}>Cancel</Text>
+          </Pressable>
+
+        </View>
+        <DiscardChangesModal
+          visible={showDiscard}
+          title="Discard this post?"
+          onKeepEditing={() => {
+            pendingExit.current = null;
+            setShowDiscard(false);
+          }}
+          onDiscard={() => {
+            latestLookup.current += 1;
+            setDiscarded(true);
+            setShowDiscard(false);
+            pendingExit.current?.();
+            pendingExit.current = null;
+          }}
+        />
+      </ScrollView>
+    </KeyboardSafeView>
   );
 }
 

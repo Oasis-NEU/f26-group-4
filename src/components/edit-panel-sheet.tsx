@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { KeyboardSafeView } from '@/components/ui';
+
 // The sheet shell every Edit profile panel (cover, photo, name, status, bio,
 // interests...) is built on, so they share one look instead of seven slightly
 // different ones. "Done" just closes the panel -- it never saves; Save lives
@@ -25,6 +27,9 @@ export function EditPanelSheet({ visible, title, onClose, children, headerConten
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.backdrop} onPress={onClose} />
+      {/* fill={false}: the backdrop above takes the whole screen, so this
+          sizes to the sheet and sits at the bottom. */}
+      <KeyboardSafeView fill={false}>
       <View style={styles.sheet}>
         <View style={styles.handle} />
         <View style={styles.header}>
@@ -38,6 +43,7 @@ export function EditPanelSheet({ visible, title, onClose, children, headerConten
         {headerContent}
         <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
       </View>
+      </KeyboardSafeView>
     </Modal>
   );
 }

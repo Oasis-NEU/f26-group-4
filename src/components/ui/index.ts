@@ -12,6 +12,7 @@ export { CornerRating } from './corner-rating';
 export { FilterPill } from './filter-pill';
 export { Icon } from './icon';
 export { IconButton } from './icon-button';
+export { KeyboardSafeView } from './keyboard-safe-view';
 export { RatingBadge } from './rating-badge';
 export { SearchField } from './search-field';
 export { SectionHeading } from './section-heading';
