@@ -34,8 +34,9 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
   // The heart likes that review (docs/backend-plan.md, open decision 4).
   const isLiked = useIsLiked(newestReview?.id);
   const toggleLike = useToggleLike();
-  // What we think YOU would rate it. undefined hides the badge -- see
-  // src/lib/for-you-rating.ts for when that happens and why.
+  // What we think YOU would rate it, or why we can't say yet. The badge is
+  // always drawn: greyed out with a dash when there's no number, because a
+  // badge that disappears looks broken. See src/lib/for-you-rating.ts.
   const forYou = useForYouRating(place);
   // Saved or not comes from the shared list of saved ids, so every bookmark for
   // this place flips at once, on every screen.
@@ -138,7 +139,11 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
 
           {place.friendsRating !== undefined && <RatingBadge variant="friends" rating={place.friendsRating} />}
 
-          {forYou !== undefined && <RatingBadge variant="forYou" rating={forYou} />}
+          <RatingBadge
+            variant="forYou"
+            rating={forYou.kind === 'rating' ? forYou.value : undefined}
+            hint={forYou.kind === 'needsMoreInfo' ? forYou.reason : undefined}
+          />
         </View>
         <View style={styles.chips}>
           <Text style={[styles.chip, styles.typeChip]}>{place.placeType}</Text>

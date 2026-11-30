@@ -38,8 +38,9 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
   // TODO: tapping it should open the "save to collection" sheet instead of just toggling.
   const isBookmarked = useIsSaved(place.id);
   const toggleSave = useToggleSave();
-  // What we think YOU would rate it. undefined hides the badge -- see
-  // src/lib/for-you-rating.ts for when that happens and why.
+  // What we think YOU would rate it, or why we can't say yet. The badge is
+  // always drawn: greyed out with a dash when there's no number, because a
+  // badge that disappears looks broken. See src/lib/for-you-rating.ts.
   const forYou = useForYouRating(place);
   const { showSavePrompt } = useSavePrompt();
 
@@ -156,11 +157,15 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
             <Text style={styles.overlayButtonText}>{isBookmarked ? 'Saved' : 'Save'}</Text>
           </Pressable>
 
-          {/* TODO: Preselect this place when the upload form supports it. */}
+          {/* Posting from here is about THIS place, so its id goes with you.
+              Upload fills in the name and location and sends the id, so the
+              review attaches to this place instead of creating a second copy
+              of it. */}
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={`Write a review of ${place.name}`}
             style={styles.overlayButton}
-            onPress={() => router.push('/upload')}
+            onPress={() => router.push({ pathname: '/upload', params: { placeId: place.id } })}
           >
             <Text style={styles.overlayButtonText}>Post</Text>
           </Pressable>
@@ -198,7 +203,11 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
               <RatingBadge variant="friends" rating={place.friendsRating} />
             )}
 
-            {forYou !== undefined && <RatingBadge variant="forYou" rating={forYou} />}
+            <RatingBadge
+              variant="forYou"
+              rating={forYou.kind === 'rating' ? forYou.value : undefined}
+              hint={forYou.kind === 'needsMoreInfo' ? forYou.reason : undefined}
+            />
           </View>
         </View>
 

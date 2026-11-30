@@ -11,7 +11,7 @@ import {
   View,
 } from 'react-native';
 import * as Location from 'expo-location';
-import { router, usePreventRemove } from 'expo-router';
+import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 
 import { colors, radius, spacing, type } from '@/theme';
 import { AuthInput } from '@/components/auth-input';
@@ -21,7 +21,7 @@ import { SearchTagField } from '@/components/search-tag-field';
 import { UploadMediaPicker } from '@/components/upload-media-picker';
 import { useSession } from '@/hooks/use-session';
 import { useCitySearch } from '@/hooks/use-cities';
-import { useFilterOptions } from '@/hooks/use-places';
+import { useFilterOptions, usePlace } from '@/hooks/use-places';
 import { useTags } from '@/hooks/use-tags';
 import { useCreatePost } from '@/hooks/use-reviews';
 import { COUNTRY_NAMES } from '@/lib/countries';
@@ -124,6 +124,38 @@ export default function UploadPage() {
   const knownCities = useCitySearch('');
   const cityNames = [...new Set((knownCities.data ?? []).map((city) => city.name))];
   const [fields, setFields] = useState<UploadFields>(emptyFields);
+
+  // Posting from a place's page: that page passes ?placeId=... so the review
+  // attaches to THAT place instead of making a second copy of it. Without it,
+  // posting about a place you were already looking at would create "Cafe de
+  // Flore" all over again, because create_review() only reuses a place when
+  // it's given a place_id.
+  const { placeId: linkedPlaceId } = useLocalSearchParams<{ placeId?: string }>();
+  const linkedPlace = usePlace(linkedPlaceId);
+
+  // If the place can't be loaded, fall back to the normal blank form rather
+  // than showing a form with its place fields hidden and empty -- that would
+  // fail validation on fields nobody can see.
+  const isLinkedPlace = linkedPlaceId !== undefined && !linkedPlace.isError;
+
+  // The place's details, folded in on top of what's on the form. This is
+  // worked out as it renders rather than copied into `fields`: the form hides
+  // those boxes when the place is known, so nothing can edit them and there's
+  // no second copy to keep in step. `post` is what gets checked and sent;
+  // `fields` stays exactly what the person typed.
+  const place = linkedPlace.data;
+  const post: UploadFields =
+    isLinkedPlace && place
+      ? {
+          ...fields,
+          placeId: place.id,
+          placeName: place.name,
+          address: place.address,
+          city: place.city,
+          country: place.country,
+          placeType: place.placeType,
+        }
+      : fields;
   const [attempted, setAttempted] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
   const [submitError, setSubmitError] = useState('');
@@ -142,14 +174,17 @@ export default function UploadPage() {
   const posting = useRef(false);
   const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
 
-  const errors = attempted ? validatePost(fields) : {};
+  const errors = attempted ? validatePost(post) : {};
   const hasErrors = Object.keys(errors).length > 0;
   const busy = isPosting || isFindingLocation;
 
+  // What the PERSON has entered. When the place came from its own page, its
+  // details were filled in for them, so they don't count -- otherwise leaving
+  // a form you never typed in would ask "discard your changes?".
   const hasDraft = Boolean(
-    fields.placeName || fields.address || fields.city || fields.country ||
-    fields.rating || fields.reviewText || fields.media.length ||
-    fields.placeType || fields.suitedFor.length
+    fields.rating || fields.reviewText || fields.media.length || fields.suitedFor.length ||
+    (!isLinkedPlace &&
+      (fields.placeName || fields.address || fields.city || fields.country || fields.placeType))
   );
 
   usePreventRemove(isPosting || (!saved && !discarded && hasDraft), ({ repeat }) => {
@@ -273,7 +308,7 @@ export default function UploadPage() {
     setSubmitError('');
     setPreviewValidated(false);
 
-    const validationErrors = validatePost(fields);
+    const validationErrors = validatePost(post);
 
     if (Object.keys(validationErrors).length > 0) {
       scrollView.current?.scrollTo({ y: 0, animated: true });
@@ -290,7 +325,7 @@ export default function UploadPage() {
     setIsPosting(true);
 
     try {
-      await createPost.mutateAsync({ ...fields, ...(await findCoordinates(fields)) });
+      await createPost.mutateAsync({ ...post, ...(await findCoordinates(post)) });
       setSaved(true);
       scrollView.current?.scrollTo({ y: 0, animated: true });
     } catch {
@@ -346,11 +381,32 @@ export default function UploadPage() {
       contentContainerStyle={styles.container}
       keyboardShouldPersistTaps="handled"
     >
-      <Text style={styles.title}>New post</Text>
+      <Text style={styles.title}>{isLinkedPlace ? 'Write a review' : 'New post'}</Text>
 
       <Text style={styles.hint}>
-        Share a place worth discovering. Fields marked * are required.
+        {isLinkedPlace
+          ? 'Fields marked * are required.'
+          : 'Share a place worth discovering. Fields marked * are required.'}
       </Text>
+
+      {/* Which place this is about, when you came here from its page. It's
+          shown rather than typed because the place already exists -- its name
+          and location aren't yours to change from here. */}
+      {isLinkedPlace && (
+        <View style={styles.linkedPlace}>
+          <Text style={styles.linkedPlaceLabel}>You&apos;re reviewing</Text>
+          {place ? (
+            <>
+              <Text style={styles.linkedPlaceName}>{place.name}</Text>
+              <Text style={styles.linkedPlaceWhere}>
+                {place.city}, {place.country} · {place.placeType}
+              </Text>
+            </>
+          ) : (
+            <Text style={styles.linkedPlaceWhere}>Loading…</Text>
+          )}
+        </View>
+      )}
 
       {hasErrors && (
         <Text accessibilityRole="alert" style={styles.errorBanner}>
@@ -387,6 +443,8 @@ export default function UploadPage() {
           {locationMessage}
         </Text>
 
+        {!isLinkedPlace && (
+          <>
         <Text style={styles.sectionTitle}>Place details</Text>
 
         {textFields.map(({ key, label }) => (
@@ -432,6 +490,8 @@ export default function UploadPage() {
         />
 
         <FieldError message={errors.country} />
+          </>
+        )}
 
         <Text style={styles.sectionTitle}>Your experience</Text>
 
@@ -462,22 +522,26 @@ export default function UploadPage() {
 
         <FieldError message={errors.reviewText} />
 
-        <SearchTagField
-          appearance="outlined"
-          showAllResults
-          label="Place type *"
-          placeholder="Cafe, museum, garden…"
-          hint="Pick one."
-          multiple={false}
-          selected={fields.placeType ? [fields.placeType] : []}
-          onChange={(selected) =>
-            updateField('placeType', selected[0] ?? '')
-          }
-          options={filterOptions.placeTypes}
-          disabled={isPosting}
-        />
+        {!isLinkedPlace && (
+          <>
+            <SearchTagField
+              appearance="outlined"
+              showAllResults
+              label="Place type *"
+              placeholder="Cafe, museum, garden…"
+              hint="Pick one."
+              multiple={false}
+              selected={fields.placeType ? [fields.placeType] : []}
+              onChange={(selected) =>
+                updateField('placeType', selected[0] ?? '')
+              }
+              options={filterOptions.placeTypes}
+              disabled={isPosting}
+            />
 
-        <FieldError message={errors.placeType} />
+            <FieldError message={errors.placeType} />
+          </>
+        )}
 
         {/* allowNew: type a tag that isn't in the list and it's offered as
             "Add …". The list is meant to grow -- see docs/tags-and-filters.md.
@@ -582,6 +646,29 @@ export default function UploadPage() {
 }
 
 const styles = StyleSheet.create({
+  // The "you're reviewing X" card, shown instead of the place fields when the
+  // post came from a place's own page.
+  linkedPlace: {
+    backgroundColor: colors.fill,
+    borderRadius: radius.card,
+    padding: spacing.lg,
+    marginTop: spacing.md,
+    gap: 2,
+  },
+  linkedPlaceLabel: {
+    fontSize: type.small,
+    color: colors.textMuted,
+  },
+  linkedPlaceName: {
+    fontWeight: 'bold',
+    fontSize: type.heading,
+    letterSpacing: -0.4,
+    color: colors.text,
+  },
+  linkedPlaceWhere: {
+    fontSize: type.body,
+    color: colors.secondaryText,
+  },
   screen: { flex: 1, backgroundColor: colors.background },
   container: { width: '100%', maxWidth: 600, alignSelf: 'center', padding: spacing.lg, paddingBottom: spacing.xl * 2 },
   title: { fontSize: type.screenTitle, fontWeight: '800', color: colors.text, marginBottom: spacing.sm, letterSpacing: -0.6 },

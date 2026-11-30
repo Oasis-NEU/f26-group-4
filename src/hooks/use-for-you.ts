@@ -1,6 +1,6 @@
 // The "For you" rating on a place. The sums are in src/lib/for-you-rating.ts;
 // this is just the part that fetches what they need.
-import { forYouRating } from '@/lib/for-you-rating';
+import { forYouRating, type ForYouRating } from '@/lib/for-you-rating';
 import { useInterestsByIds } from '@/hooks/use-interests';
 import { useProfile } from '@/hooks/use-profiles';
 import { useSession } from '@/hooks/use-session';
@@ -24,13 +24,14 @@ export function useMyTagSlugs(): string[] {
   return slugs;
 }
 
-// What we think you'd rate this place, or undefined to hide the badge.
+// What we think you'd rate this place -- or why we can't say yet, which the
+// badge shows greyed out rather than hiding.
 //
 // It's worked out on the phone rather than by the database, so it costs
 // nothing extra to show and it's easy to change. The trade-off is written up
-// in src/lib/for-you-rating.ts: nothing records WHY a number came out the way
-// it did, and it can't use your saves or who you follow.
-export function useForYouRating(place: Place): number | undefined {
+// in src/lib/for-you-rating.ts: it can only see your interests and the place's
+// tags, which is why most places come back as "not enough info yet".
+export function useForYouRating(place: Place): ForYouRating {
   const myTagSlugs = useMyTagSlugs();
   return forYouRating(place, myTagSlugs);
 }

@@ -13,12 +13,23 @@ import { borderWidth, colors, radius, spacing, type } from '@/theme';
 // makes your eye land on it first. That's deliberate -- friends' opinions are
 // the whole point of Oasis.
 //
+// "For you" has a fourth look: greyed out, with a dash instead of a number,
+// for when the app doesn't know you or the place well enough to guess yet.
+// Leave `rating` out to get it. It's shown rather than hidden on purpose --
+// a missing badge looks broken, and this one says "ask me later" instead.
+//
 //   <RatingBadge variant="friends" rating={4.8} />
 //   <RatingBadge variant="average" rating={4.6} showLabel={false} />
+//   <RatingBadge variant="forYou" hint="Add a few interests to your profile." />
 
 type RatingBadgeProps = {
   variant: 'average' | 'friends' | 'forYou';
-  rating: number;
+  // Left out when there isn't enough to go on. Only "forYou" does that; the
+  // other two always have a number by the time they're drawn.
+  rating?: number;
+  // Why there's no number. Not shown on screen -- there's no room -- but read
+  // out by screen readers, so the badge isn't just an unexplained dash.
+  hint?: string;
   showLabel?: boolean; // the small word under the number. Off inside tight spaces.
 };
 
@@ -29,7 +40,23 @@ const LABELS = {
   forYou: 'You',
 };
 
-export function RatingBadge({ variant, rating, showLabel = true }: RatingBadgeProps) {
+export function RatingBadge({ variant, rating, hint, showLabel = true }: RatingBadgeProps) {
+  // Nothing to show yet: same shape and label, greyed out, with a dash where
+  // the number goes.
+  if (rating === undefined) {
+    return (
+      <View
+        style={[styles.box, styles.boxUnknown]}
+        accessibilityLabel={hint ? `${LABELS[variant]}: ${hint}` : undefined}
+      >
+        <Text style={[styles.number, styles.textMuted]}>
+          <Text style={styles.starUnknown}>★</Text> &ndash;
+        </Text>
+        {showLabel && <Text style={[styles.label, styles.textMuted]}>{LABELS[variant]}</Text>}
+      </View>
+    );
+  }
+
   // Pick the three styles that go with this variant. Written out as plain ifs
   // rather than a lookup object so it's obvious what each one gets.
   let boxStyle = styles.boxAverage;
@@ -77,6 +104,11 @@ const styles = StyleSheet.create({
   boxForYou: {
     backgroundColor: colors.ratingForYouFill,
   },
+  // "Not enough info yet": the same pill, drained of colour, so it reads as
+  // waiting rather than as a different kind of rating.
+  boxUnknown: {
+    backgroundColor: colors.fill,
+  },
   number: {
     fontWeight: '600',
     fontSize: type.label,
@@ -90,6 +122,9 @@ const styles = StyleSheet.create({
   textBlue: {
     color: colors.ratingForYouText,
   },
+  textMuted: {
+    color: colors.textMuted,
+  },
   starAverage: {
     color: colors.starAverage,
   },
@@ -98,5 +133,8 @@ const styles = StyleSheet.create({
   },
   starForYou: {
     color: colors.starForYou,
+  },
+  starUnknown: {
+    color: colors.textMuted,
   },
 });
