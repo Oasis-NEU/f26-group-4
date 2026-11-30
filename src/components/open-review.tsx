@@ -1,7 +1,12 @@
 import { router } from 'expo-router';
-import { Pressable, Text } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 
+import { colors, lineHeight, type } from '@/theme';
 import type { Review } from '@/types/review';
+
+// The one-review caption under a feed post: the username in bold, then what
+// they wrote, cut off after two lines. Tapping it opens the place's reviews;
+// tapping the name opens that person's profile.
 
 type OpenReviewProps = {
   review: Review;
@@ -15,9 +20,9 @@ export function OpenReview({ review, onPress }: OpenReviewProps) {
       accessibilityLabel={`View place details for ${review.profileName}’s review`}
       onPress={onPress}
     >
-      <Text numberOfLines={2}>
+      <Text numberOfLines={2} style={styles.caption}>
         <Text
-          style={{ fontWeight: '700' }}
+          style={styles.name}
           accessibilityRole="link"
           onPress={(event) => {
             event.stopPropagation();
@@ -31,3 +36,14 @@ export function OpenReview({ review, onPress }: OpenReviewProps) {
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  caption: {
+    fontSize: type.body,
+    lineHeight: lineHeight.body,
+    color: colors.text,
+  },
+  name: {
+    fontWeight: '700',
+  },
+});

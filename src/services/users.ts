@@ -124,6 +124,21 @@ export async function getProfilesByIds(ids: string[]): Promise<Profile[]> {
   return unique.flatMap((id) => byId.get(id) ?? []);
 }
 
+// People whose name or username contains the search text, for the Feed's search bar. The text
+// is trimmed, and %, _ and commas are stripped so they can't act as wildcards or break the filter.
+// Anyone who blocked you is left out, same as getProfilesByIds.
+export async function searchProfiles(query: string): Promise<Profile[]> {
+  const text = query.trim().replace(/[%_,()\\]/g, '');
+  if (text.length < 2) return [];
+  const { data, error } = await supabase
+    .from('profiles')
+    .select(PROFILE_SELECT)
+    .or(`name.ilike.%${text}%,username.ilike.%${text}%`)
+    .limit(10);
+  if (error) throw error;
+  return (data as unknown as ProfileRow[]).map((row) => toProfile(row));
+}
+
 // Whether a username is free to take. Usernames are stored lowercase, so the
 // check ignores case, and your own current username counts as free. Works
 // signed out, for Create account.

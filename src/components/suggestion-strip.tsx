@@ -1,9 +1,10 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { SuggestionTile } from '@/components/suggestion-tile';
+import { SectionHeading } from '@/components/ui';
 import { useSuggestions } from '@/hooks/use-places';
 import type { Suggestion } from '@/lib/suggestions';
-import { colors, spacing, type } from '@/theme';
+import { spacing } from '@/theme';
 
 // The row of tiles across the top of Explore: "Hikes in France", "Food in
 // Japan". Tapping one filters the feed underneath; tapping it again clears it.
@@ -20,9 +21,12 @@ import { colors, spacing, type } from '@/theme';
 // src/lib/suggestions.ts.
 
 // A fixed size, because they sit in a row that scrolls sideways -- they can't
-// stretch to fit the screen the way the old grid's tiles did.
-const TILE_WIDTH = 148;
-const TILE_HEIGHT = 136;
+// stretch to fit the screen the way the old grid's tiles did. Tall rather than
+// wide, like the photo on a collection card, and narrow enough that on a
+// 390pt phone the third one peeks in from the right: that's what tells you the
+// row scrolls.
+const TILE_WIDTH = 150;
+const TILE_HEIGHT = 200;
 
 type SuggestionStripProps = {
   // The id of the tile that's switched on, or null if none is.
@@ -49,7 +53,10 @@ export function SuggestionStrip({ selectedId, onSelect }: SuggestionStripProps) 
 
   return (
     <View style={styles.container}>
-      <Text style={styles.heading}>Explore</Text>
+      {/* The screen's own title is "Explore", so this says what the tiles are. */}
+      <View style={styles.heading}>
+        <SectionHeading>Popular themes</SectionHeading>
+      </View>
 
       <ScrollView
         horizontal
@@ -79,21 +86,18 @@ export function SuggestionStrip({ selectedId, onSelect }: SuggestionStripProps) 
 }
 
 const styles = StyleSheet.create({
+  // 12pt from the heading to its content, like every section.
   container: {
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   heading: {
-    fontWeight: 'bold',
-    fontSize: type.heading,
-    letterSpacing: -0.5,
-    color: colors.text,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.page,
   },
+  // Starts at the page margin and scrolls off the right edge: padding on the
+  // content, not a margin that would clip it.
   row: {
     flexDirection: 'row',
     gap: spacing.md,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.page,
   },
 });

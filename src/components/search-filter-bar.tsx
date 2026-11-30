@@ -1,15 +1,21 @@
 import { useState, type ReactNode } from 'react';
-import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Modal, StyleSheet, Text, View } from 'react-native';
 
-import { SearchBar } from '@/components/search-bar';
+import { Button, FilterPill, IconButton, SearchField, SectionHeading } from '@/components/ui';
+import { colors, letterSpacing, radius, spacing, type } from '@/theme';
 
-// The search pill with a ▽ button that opens the filters (place type and suited for).
-// Shared by Feed, Map and Saved. It holds no data itself: the screen owns the text and the
+// The search field with a round filters button beside it. The button opens a
+// sheet of filters (place type and suited for).
+// Used by Explore and the Map. It holds no data itself: the screen owns the text and the
 // chosen filters and passes them in, then re-fetches when they change.
+//
+// It draws no background of its own, so it works sitting on the page (Explore)
+// and floating over the map.
 
 type SearchFilterBarProps = {
   query: string;
   onChangeQuery: (text: string) => void;
+  placeholder?: string; // says what's being searched, e.g. "Search places or cities"
   placeTypes: string[]; // the chosen place types
   suitedFor: string[]; // the chosen suited-for tags
   onChangePlaceTypes: (values: string[]) => void;
@@ -20,10 +26,10 @@ type SearchFilterBarProps = {
   onlyMine?: boolean;
   onChangeOnlyMine?: (value: boolean) => void;
   // Optional "friends' posts" switch: only places a friend has reviewed. Shown in the Posts section
-  // on screens that pass onChangeOnlyFriends (the Feed).
+  // on screens that pass onChangeOnlyFriends (Explore).
   onlyFriends?: boolean;
   onChangeOnlyFriends?: (value: boolean) => void;
-  right?: ReactNode; // optional extra button after ▽, e.g. the Upload `+`
+  right?: ReactNode; // optional extra button after the filters button, e.g. the Upload `+`
 };
 
 // Adds the value if it's missing, removes it if it's there
@@ -34,6 +40,7 @@ function toggle(list: string[], value: string) {
 export function SearchFilterBar({
   query,
   onChangeQuery,
+  placeholder = 'Search places',
   placeTypes,
   suitedFor,
   onChangePlaceTypes,
@@ -52,74 +59,94 @@ export function SearchFilterBar({
   return (
     <View style={styles.bar}>
       <View style={styles.search}>
-        <SearchBar value={query} onChangeText={onChangeQuery} placeholder="Search places or cities" />
+        <SearchField value={query} onChangeText={onChangeQuery} placeholder={placeholder} />
       </View>
-      <Pressable onPress={() => setOpen(true)} accessibilityRole="button" accessibilityLabel="Filters" hitSlop={8}>
-        <Text style={styles.filterIcon}>▽{activeCount > 0 ? ` ${activeCount}` : ''}</Text>
-      </Pressable>
+
+      <View>
+        <IconButton
+          name="filter"
+          accessibilityLabel={activeCount > 0 ? `Filters, ${activeCount} on` : 'Filters'}
+          onPress={() => setOpen(true)}
+        />
+        {/* How many filters are on, as a black dot on the button: black means on. */}
+        {activeCount > 0 && (
+          <View style={styles.count} pointerEvents="none">
+            <Text style={styles.countText}>{activeCount}</Text>
+          </View>
+        )}
+      </View>
       {right}
 
       <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={() => setOpen(false)}>
         <View style={styles.sheet}>
-          <Text style={styles.sheetTitle}>Filters</Text>
+          <Text accessibilityRole="header" style={styles.sheetTitle}>
+            Filters
+          </Text>
 
           {(onChangeOnlyMine || onChangeOnlyFriends) && (
-            <>
-              <Text style={styles.sectionTitle}>Posts</Text>
+            <View style={styles.section}>
+              <SectionHeading>Posts</SectionHeading>
               <View style={styles.chips}>
                 {onChangeOnlyMine && (
-                  <FilterChip label="my posts" selected={!!onlyMine} onPress={() => onChangeOnlyMine(!onlyMine)} />
+                  <FilterPill surface label="my posts" selected={!!onlyMine} onPress={() => onChangeOnlyMine(!onlyMine)} />
                 )}
                 {onChangeOnlyFriends && (
-                  <FilterChip
+                  <FilterPill
+                    surface
                     label="friends' posts"
                     selected={!!onlyFriends}
                     onPress={() => onChangeOnlyFriends(!onlyFriends)}
                   />
                 )}
               </View>
-            </>
+            </View>
           )}
 
-          <Text style={styles.sectionTitle}>Place type</Text>
-          <View style={styles.chips}>
-            {placeTypeOptions.map((option) => (
-              <FilterChip
-                key={option}
-                label={option}
-                selected={placeTypes.includes(option)}
-                onPress={() => onChangePlaceTypes(toggle(placeTypes, option))}
-              />
-            ))}
+          <View style={styles.section}>
+            <SectionHeading>Place type</SectionHeading>
+            <View style={styles.chips}>
+              {placeTypeOptions.map((option) => (
+                <FilterPill
+                  surface
+                  key={option}
+                  label={option}
+                  selected={placeTypes.includes(option)}
+                  onPress={() => onChangePlaceTypes(toggle(placeTypes, option))}
+                />
+              ))}
+            </View>
           </View>
 
-          <Text style={styles.sectionTitle}>Suited for</Text>
-          <View style={styles.chips}>
-            {suitedForOptions.map((option) => (
-              <FilterChip
-                key={option}
-                label={option}
-                selected={suitedFor.includes(option)}
-                onPress={() => onChangeSuitedFor(toggle(suitedFor, option))}
-              />
-            ))}
+          <View style={styles.section}>
+            <SectionHeading>Suited for</SectionHeading>
+            <View style={styles.chips}>
+              {suitedForOptions.map((option) => (
+                <FilterPill
+                  surface
+                  key={option}
+                  label={option}
+                  selected={suitedFor.includes(option)}
+                  onPress={() => onChangeSuitedFor(toggle(suitedFor, option))}
+                />
+              ))}
+            </View>
           </View>
 
           <View style={styles.sheetButtons}>
-            <Pressable
+            <Button
+              label="Clear"
+              variant="secondary"
               onPress={() => {
                 onChangePlaceTypes([]);
                 onChangeSuitedFor([]);
                 onChangeOnlyMine?.(false);
                 onChangeOnlyFriends?.(false);
               }}
-              accessibilityRole="button"
-            >
-              <Text style={styles.link}>Clear</Text>
-            </Pressable>
-            <Pressable onPress={() => setOpen(false)} accessibilityRole="button">
-              <Text style={styles.link}>Done</Text>
-            </Pressable>
+            />
+            {/* Done is the sheet's one main action, so it takes the rest of the row. */}
+            <View style={styles.done}>
+              <Button label="Done" align="stretch" onPress={() => setOpen(false)} />
+            </View>
           </View>
         </View>
       </Modal>
@@ -127,73 +154,60 @@ export function SearchFilterBar({
   );
 }
 
-type FilterChipProps = { label: string; selected: boolean; onPress: () => void };
-
-function FilterChip({ label, selected, onPress }: FilterChipProps) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      style={[styles.chip, selected && styles.chipSelected]}
-    >
-      <Text style={selected && styles.chipTextSelected}>{label}</Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.page,
   },
   search: {
     flex: 1,
   },
-  filterIcon: {
-    fontSize: 22,
+  count: {
+    position: 'absolute',
+    top: -2,
+    right: -2,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.round,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.ink,
+  },
+  countText: {
+    fontSize: type.tiny,
+    fontWeight: '600',
+    color: colors.textOnDark,
   },
   sheet: {
     flex: 1,
-    padding: 20,
-    gap: 12,
+    padding: spacing.page,
+    gap: spacing.xl,
+    backgroundColor: colors.canvas,
   },
   sheetTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
+    fontSize: type.title,
+    fontWeight: '800',
+    letterSpacing: letterSpacing.title,
+    color: colors.text,
   },
-  sectionTitle: {
-    fontWeight: '600',
-    marginTop: 8,
+  section: {
+    gap: spacing.md,
   },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 16,
-    backgroundColor: '#eee',
-  },
-  chipSelected: {
-    backgroundColor: '#007AFF',
-  },
-  chipTextSelected: {
-    color: '#fff',
+    gap: spacing.sm,
   },
   sheetButtons: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 16,
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.sm,
   },
-  link: {
-    color: '#007AFF',
-    fontWeight: '600',
-    fontSize: 16,
+  done: {
+    flex: 1,
   },
 });

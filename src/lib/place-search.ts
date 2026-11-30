@@ -27,3 +27,13 @@ export function mergeSearchResults(textMatches: Place[], countryPlaces: Place[] 
 export function hasFriendPost(place: Place, friendIds: ReadonlySet<string>): boolean {
   return !!place.reviews?.some((r) => r.authorId !== undefined && friendIds.has(r.authorId));
 }
+
+// How many different people in `friendIds` have reviewed (posted about) this place, for
+// "2 friends here" on a feed card.
+export function countFriendPosts(place: Place, friendIds: ReadonlySet<string>): number {
+  const authors = new Set<string>();
+  for (const review of place.reviews ?? []) {
+    if (review.authorId !== undefined && friendIds.has(review.authorId)) authors.add(review.authorId);
+  }
+  return authors.size;
+}

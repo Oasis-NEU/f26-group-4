@@ -4,10 +4,15 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Icon } from '@/components/ui';
 import type { Suggestion } from '@/lib/suggestions';
-import { colors, radius, spacing, type } from '@/theme';
+import { colors, lineHeight, radius, spacing, type } from '@/theme';
+import { getCountryFlag } from '@/utils/country-flags';
 
 // One tile in the row across the top of Explore: a photo with a theme written
 // across it, like "Hikes in France" or "Food in Japan".
+//
+// It's a photo card (docs/design/components.md#photo-card): rounded 22, the
+// photo fills it, and the words sit at the bottom-left on a darkened strip,
+// a bold title and a grey-white line under it.
 //
 // It's a FILTER, not a place and not a page. Tapping it narrows the feed
 // underneath, so it shows a tick when it's the one switched on -- it has
@@ -18,11 +23,12 @@ import { colors, radius, spacing, type } from '@/theme';
 // be a flat colour with invisible text on it. So there's a gradient behind
 // the text: see-through at the top, dark at the bottom.
 //
-// It fades rather than covering the tile, and it has no colour in it. The
-// design system's `colors.scrim` is purple-tinted, which cast a haze over
-// every photo -- fine for darkening the bottom of a big hero image, wrong
-// here where the photo is most of what you see. `colors.scrimNeutral` is the
-// same idea without the tint.
+// It only covers the bottom 60% of the tile, so the top of the photo is
+// untouched. (The feed's photo cards use 45%, but those are four times the
+// size: here two lines of title need the room.) It's the design's own scrim,
+// which has a little indigo in it: that's what ties every photo in the app
+// together. This tile used to use a neutral grey one, because a purple cast
+// over a whole photo looked muddy; over the bottom of it, it doesn't.
 
 type SuggestionTileProps = {
   suggestion: Suggestion;
@@ -37,6 +43,10 @@ export function SuggestionTile({ suggestion, width, height, selected, onPress }:
   // words a screen reader says can't drift apart.
   const countLabel = `${suggestion.placeCount} ${suggestion.placeCount === 1 ? 'place' : 'places'}`;
 
+  // A tile about one country gets its flag in front of the count: "🇫🇷 4 places".
+  const countries = suggestion.rules.countries;
+  const flag = countries?.length === 1 ? getCountryFlag(countries[0]) : '';
+
   return (
     <Pressable
       style={[styles.tile, { width, height }, selected && styles.tileSelected]}
@@ -49,12 +59,7 @@ export function SuggestionTile({ suggestion, width, height, selected, onPress }:
 
       {/* Clear at the top, dark at the bottom, so the words have something to
           sit on without the photo being dimmed. */}
-      <LinearGradient
-        colors={['transparent', colors.scrimNeutral]}
-        // Starts just under half way down: above that the photo is untouched.
-        locations={[0.45, 1]}
-        style={styles.fade}
-      />
+      <LinearGradient colors={['transparent', colors.scrim]} style={styles.fade} />
 
       {/* Decorative: the whole tile is the button, so this isn't announced
           twice. Only shown when the tile is the one switched on. */}
@@ -70,19 +75,17 @@ export function SuggestionTile({ suggestion, width, height, selected, onPress }:
         <Text style={styles.title} numberOfLines={2}>
           {suggestion.title}
         </Text>
-        <Text style={styles.count}>{countLabel}</Text>
+        <Text style={styles.count} numberOfLines={1}>
+          {flag ? `${flag} ${countLabel}` : countLabel}
+        </Text>
       </View>
     </Pressable>
   );
 }
 
-// "cover the whole parent". Written out rather than using
-// StyleSheet.absoluteFillObject, which React Native 0.88 no longer types.
-const fill = { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 } as const;
-
 const styles = StyleSheet.create({
   tile: {
-    borderRadius: radius.collection,
+    borderRadius: radius.photoCard,
     overflow: 'hidden', // keeps the photo inside the rounded corners
     // Dark, not the usual light grey, so the white text is still readable in
     // the moment before the photo arrives.
@@ -90,10 +93,20 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
   },
   image: {
-    ...fill,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
+  // The bottom 60% of the tile. Written out rather than a full-size layer with
+  // `locations`, so the gradient's whole length is the strip the words sit on.
   fade: {
-    ...fill,
+    position: 'absolute',
+    right: 0,
+    bottom: 0,
+    left: 0,
+    height: '60%',
   },
   // The one outline here: it's how you tell which tile the feed is filtered to.
   tileSelected: {
@@ -113,21 +126,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.overlay,
   },
+  // 14pt in from the left and bottom, like every title on a photo.
   bottom: {
-    padding: spacing.md,
+    padding: 14,
     gap: 2,
   },
   title: {
-    fontWeight: 'bold',
-    fontSize: type.heading,
-    lineHeight: 20,
-    letterSpacing: -0.4,
+    fontWeight: '700',
+    fontSize: type.photoTitle,
+    lineHeight: lineHeight.photoTitle,
     color: colors.textOnDark,
   },
   count: {
-    fontSize: type.tiny,
-    lineHeight: 14,
-    letterSpacing: 0.3,
-    color: colors.textOnDark,
+    fontSize: type.label,
+    color: colors.textOnPhotoMuted,
   },
 });

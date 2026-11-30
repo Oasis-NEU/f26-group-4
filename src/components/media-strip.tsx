@@ -7,11 +7,15 @@ import { colors } from '@/theme';
 
 // A row of images you swipe sideways, with page dots underneath.
 // The first image is the place's cover image, followed by its media.
-// Cards use a fixed 4:5 shape so the feed doesn't jump while images load.
+// Cards use a fixed shape (4:5 unless a screen asks for another) so the feed
+// doesn't jump while images load.
 
 type MediaStripProps = {
   images: string[]; // image URLs
-  width: number; // how wide the strip is; height is 5/4 of this
+  width: number; // how wide the strip is
+  // How tall it is compared with its width. 1.25 is 4:5, the default; the Explore
+  // feed asks for nearly square.
+  heightRatio?: number;
   onPress?: () => void; // tapping an image
   onSwipePastEnd?: () => void; // dragging past the last image (e.g. to open the place page)
 };
@@ -19,9 +23,9 @@ type MediaStripProps = {
 // How far (px) the user must drag beyond the last image to count as a swipe past the end
 const SWIPE_PAST_END = 40;
 
-export function MediaStrip({ images, width, onPress, onSwipePastEnd }: MediaStripProps) {
+export function MediaStrip({ images, width, heightRatio = 1.25, onPress, onSwipePastEnd }: MediaStripProps) {
   const [page, setPage] = useState(0);
-  const height = width * 1.25;
+  const height = width * heightRatio;
 
   return (
     <View>

@@ -46,6 +46,7 @@ export const queryKeys = {
     all: ['profiles'] as const,
     detail: (id: string) => ['profiles', 'detail', id] as const,
     byIds: (ids: string[]) => ['profiles', 'ids', ids] as const,
+    search: (query: string) => ['profiles', 'search', query] as const,
     usernameAvailable: (username: string) => ['profiles', 'username', username] as const,
   },
   follows: {

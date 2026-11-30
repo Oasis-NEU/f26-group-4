@@ -1,13 +1,15 @@
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Button, FlatList, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Button, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Avatar } from '@/components/avatar';
 import { PlaceCard } from '@/components/place-card';
 import { SearchFilterBar } from '@/components/search-filter-bar';
 import { SuggestionStrip } from '@/components/suggestion-strip';
 import { useFilterOptions, usePlaces } from '@/hooks/use-places';
 import { useFollowingIds } from '@/hooks/use-follows';
+import { useSearchProfiles } from '@/hooks/use-profiles';
 import { useSession } from '@/hooks/use-session';
 import { hasFriendPost, mergeSearchResults, placesInSearchedCountry } from '@/lib/place-search';
 import type { Suggestion } from '@/lib/suggestions';
@@ -60,6 +62,9 @@ function SignedInExplore() {
   // Same filters without the search text. Place search only matches names and cities, so this is
   // how a typed country is found.
   const withoutText = usePlaces({ rules: suggestion?.rules, placeTypes, suitedFor });
+  // People whose name or username matches the same text.
+  const people = useSearchProfiles(query).data;
+  const searching = query.trim().length >= 2;
 
   // "friends' posts": only places that someone the signed-in user follows has reviewed.
   const { user } = useSession();
@@ -123,7 +128,37 @@ function SignedInExplore() {
           // away as you read instead of taking up the top of the screen the
           // whole time.
           ListHeaderComponent={
-            <SuggestionStrip selectedId={suggestion?.id ?? null} onSelect={setSuggestion} />
+            <>
+              {searching && people && people.length > 0 && (
+                <View style={styles.people}>
+                  <Text accessibilityRole="header" style={styles.peopleTitle}>
+                    People
+                  </Text>
+                  {people.map((person) => (
+                    <Pressable
+                      key={person.id}
+                      style={styles.person}
+                      accessibilityRole="button"
+                      onPress={() => router.push({ pathname: '/user/[id]', params: { id: person.id } })}
+                    >
+                      <Avatar
+                        name={person.name}
+                        username={person.username}
+                        uri={person.profilePicture}
+                        userId={person.id}
+                        avatarHue={person.avatarHue}
+                        size={40}
+                      />
+                      <View>
+                        <Text style={styles.personName}>{person.name}</Text>
+                        <Text>@{person.username}</Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+              <SuggestionStrip selectedId={suggestion?.id ?? null} onSelect={setSuggestion} />
+            </>
           }
           renderItem={({ item }) => (
             <PlaceCard
@@ -154,6 +189,22 @@ const styles = StyleSheet.create({
   screen: {
     paddingTop: TOP_BUFFER,
     flex: 1,
+  },
+  people: {
+    paddingHorizontal: 12,
+    paddingBottom: 8,
+    gap: 8,
+  },
+  peopleTitle: {
+    fontWeight: '600',
+  },
+  person: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  personName: {
+    fontWeight: 'bold',
   },
   center: {
     flex: 1,

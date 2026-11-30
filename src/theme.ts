@@ -45,6 +45,15 @@ export const colors = {
   fill: '#F3F3F5', // the light grey used for plain chips and search fields
   line: '#EEEEF1', // the only line in the whole system: under the tab bar
 
+  // --- From the design reference (docs/design/tokens.md) ---
+  // These are NEW roles, added next to the old ones so that nothing which
+  // already exists changes colour. Explore and the Map use them. When the
+  // tokens step lands (docs/design/implementation-plan.md, step 1) `background`
+  // takes the canvas value and `line` the hairline value, and these two go.
+  canvas: '#FBF9F5', // the warm paper behind a screen; white things sit on it
+  hairline: '#E7E5E0', // the 1px outline on a white control sitting on the canvas
+  textOnPhotoMuted: 'rgba(255,255,255,0.85)', // the second line of text on a photo
+
   // --- Text ---
   text: '#0C0C0C', // headings and body
   textMuted: '#6A6A6E', // the grey second line, like "Paris, France"
@@ -136,6 +145,12 @@ export const radius = {
   image: 13, // small thumbnails
   rating: 13, // the little star badges
   round: 999, // EVERY button, pill, chip and search field
+
+  // From the design reference. Added next to the old values so nothing that
+  // uses `card` or `rating` changes; when the tokens step lands those two take
+  // these numbers (22 and 8) and these names go.
+  photoCard: 22, // photo cards, and the white row that previews a pin on the Map
+  ratingRect: 8, // the large rating on a photo: a rounded rectangle, not a pill
 };
 
 // ---------------------------------------------------------------------------
@@ -150,6 +165,12 @@ export const spacing = {
   md: 12,
   lg: 16, // the standard page margin -- the left and right edge of every screen
   xl: 24,
+
+  // The reference measures an 18pt page margin and 28pt between sections.
+  // `lg` is still the margin on every other screen, so these are separate
+  // until the tokens step moves them over.
+  page: 18,
+  section: 28,
 };
 
 // Gap between the status bar / notch (or the native header) and a page's first content.
@@ -201,13 +222,38 @@ export const type = {
   label: 13, // tag pills, button text
   small: 12, // the grey second line
   tiny: 11, // distance badges, counts
+
+  // From the design reference, for text that has no match in the list above.
+  // The reference's screen title is 32, but `screenTitle` is still 28 on the
+  // other tabs, so Explore uses this until the tokens step moves it to 32.
+  largeTitle: 32,
+  photoTitle: 18, // a title written across a photo
 };
 
-// The ONE border in the whole design system: the pink outline on the friends
-// rating badge. It lives here rather than being typed into the component, so
-// that if we ever add a second outlined thing the two stay the same weight.
+// Line heights and letter-spacing for the sizes that need them. Only the ones
+// the reference measures are here; everything else keeps the platform default.
+export const lineHeight = {
+  largeTitle: 34,
+  photoTitle: 22,
+  body: 22,
+};
+
+export const letterSpacing = {
+  largeTitle: -0.6,
+  title: -0.4,
+};
+
+// Borders. The pink outline on the friends rating badge is the only COLOURED
+// one in the design system. It lives here rather than being typed into the
+// component, so that if we ever add a second outlined thing the two stay the
+// same weight.
+//
+// The reference adds a second, quieter line: a 1px hairline around a WHITE
+// control that sits on the canvas (the search field, a filter pill that's off).
+// It's never on a card, a tag, or anything on a photo.
 export const borderWidth = {
   ratingBadge: 1.5,
+  hairline: 1,
 };
 
 // ---------------------------------------------------------------------------

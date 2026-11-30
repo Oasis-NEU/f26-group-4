@@ -6,8 +6,9 @@ export type ProfileSearchResult = {
   userId: string;
   name: string;
   username: string;
-  profilePicture: string; // URL to the image
-  currentCountry: string; // used to generate a flag emoji
+  profilePicture?: string; // URL to the image; missing means show their initials (see Avatar)
+  avatarHue?: number; // the initials' background colour, when they've picked one
+  currentCountry?: string; // used to generate a flag emoji
 };
 
 export type PlaceSearchResult = {

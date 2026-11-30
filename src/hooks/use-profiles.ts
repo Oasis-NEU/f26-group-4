@@ -5,7 +5,7 @@ import { useCallback } from 'react';
 
 import { queryKeys } from '@/lib/query-keys';
 import { checkBadges } from '@/services/badges';
-import { getProfile, getProfilesByIds, isUsernameAvailable, updateProfile, type ProfileChanges } from '@/services/users';
+import { getProfile, getProfilesByIds, isUsernameAvailable, searchProfiles, updateProfile, type ProfileChanges } from '@/services/users';
 
 // One profile. Yours has your full status; anyone else's comes back already
 // trimmed by the database. Waits while there's no id yet.
@@ -23,6 +23,18 @@ export function useProfilesByIds(ids: string[]) {
   return useQuery({
     queryKey: queryKeys.profiles.byIds(ids),
     queryFn: () => getProfilesByIds(ids),
+    placeholderData: keepPreviousData,
+  });
+}
+
+// People matching the search text. Stays empty until there are two letters, and the old results
+// stay on screen while the next ones load.
+export function useSearchProfiles(query: string) {
+  const text = query.trim();
+  return useQuery({
+    queryKey: queryKeys.profiles.search(text),
+    queryFn: () => searchProfiles(text),
+    enabled: text.length >= 2,
     placeholderData: keepPreviousData,
   });
 }

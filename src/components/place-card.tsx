@@ -1,29 +1,52 @@
-import { OpenReview } from '@/components/open-review';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { memo, useState } from 'react';
+import { memo, useMemo, useState } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BookmarkButton } from '@/components/bookmark-button';
-import { useSavePrompt } from '@/components/save-prompt';
 import { CommentButton } from '@/components/comment-button';
 import { CommentsModal } from '@/components/comments-modal';
 import { LikeButton } from '@/components/like-button';
 import { MediaStrip } from '@/components/media-strip';
-import { RatingBadge } from '@/components/ui';
+import { OpenReview } from '@/components/open-review';
+import { POST_ACTION_PADDING } from '@/components/post-action';
+import { CornerRating, RatingBadge } from '@/components/ui';
+import { usePlaceSave } from '@/components/use-place-save';
+import { UserChip } from '@/components/user-chip';
+import { useFollowingIds } from '@/hooks/use-follows';
 import { useForYouRating } from '@/hooks/use-for-you';
 import { useIsLiked, useToggleLike } from '@/hooks/use-reviews';
-import { useIsSaved, useToggleSave } from '@/hooks/use-saves';
+import { useUserId } from '@/hooks/use-session';
+import { countFriendPosts } from '@/lib/place-search';
+import { colors, lineHeight, radius, spacing, type } from '@/theme';
 import type { Place } from '@/types/place';
+import { getCountryFlag } from '@/utils/country-flags';
+import { getTagEmoji } from '@/utils/tag-emoji';
 
-// One place in the feed: header, swipeable media, action row, info, and text.
+// One place in the Explore feed, laid out as a photo post
+// (docs/design/components.md#feed-post):
+//
+//   - a big rounded photo you can swipe, with who posted in the top-left, the
+//     average rating in the top-right, and the place's name and where it is
+//     written across the bottom, on a darkened strip so it can be read
+//   - under it, a row of buttons (like, comment, save), with the two ratings
+//     that are about YOU on the right: your friends' and the app's guess
+//   - then one caption (the newest review, or the description) and "See more"
+//
 // The screen decides where tapping it goes. Saving and liking happen here, through
 // the hooks in src/hooks/, so every card for the same place stays in step.
 
 type PlaceCardProps = {
   place: Place;
-  width: number; // card width, so the media height stays fixed (4:5)
-  onPress: () => void; // tapping the name or the image opens Place details
+  width: number; // the photo's width, so its height stays fixed (nearly square)
+  onPress: () => void; // tapping the photo opens Place details
 };
+
+// The photo is a little shorter than it is wide: 345 tall on a 353 wide card.
+const PHOTO_HEIGHT_RATIO = 0.98;
+
+// How far in from the edges of the photo the words and chips sit.
+const PHOTO_INSET = 14;
 
 export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: PlaceCardProps) {
   // The cover image first, then every photo people posted (videos can't play in the strip)
@@ -38,30 +61,28 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
   // always drawn: greyed out with a dash when there's no number, because a
   // badge that disappears looks broken. See src/lib/for-you-rating.ts.
   const forYou = useForYouRating(place);
-  // Saved or not comes from the shared list of saved ids, so every bookmark for
-  // this place flips at once, on every screen.
-  // TODO: open the "Save to collection" sheet instead of toggling directly.
-  const isSaved = useIsSaved(place.id);
-  const toggleSave = useToggleSave();
-  const { showSavePrompt } = useSavePrompt();
-
-  // Saving asks where it should go; un-saving says nothing. `savedTo` is the
-  // collections auto add put it in, which decides what the message says.
-  function handleToggleSave() {
-    const save = !isSaved;
-
-    toggleSave.mutate(
-      { placeId: place.id, save },
-      {
-        onSuccess: (savedTo) => {
-          if (save) {
-            showSavePrompt({ id: place.id, name: place.name }, savedTo);
-          }
-        },
-      },
-    );
-  }
+  const { isSaved, toggle: toggleSave } = usePlaceSave(place);
   const [openCommentReviewId, setOpenCommentReviewId] = useState<string | null>(null);
+
+  // How many people you follow have posted about this place: "2 friends here".
+  const userId = useUserId();
+  const followingIds = useFollowingIds(userId).data;
+  const friendsHere = useMemo(
+    () => countFriendPosts(place, new Set(followingIds ?? [])),
+    [place, followingIds],
+  );
+
+  // The line under the name, on the photo: "🇫🇷 Chamonix · ☕ cafe · 2 friends here".
+  // Only the place part is a link (it opens the phone's maps); the rest is plain text.
+  const flag = getCountryFlag(place.country);
+  const placeLine = `${flag ? `${flag} ` : ''}${place.city || place.country}`;
+  const typeEmoji = getTagEmoji(place.placeType);
+  const restOfMeta = [
+    `${typeEmoji ? `${typeEmoji} ` : ''}${place.placeType}`,
+    friendsHere > 0 ? `${friendsHere} ${friendsHere === 1 ? 'friend' : 'friends'} here` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   // Opens the place in the phone's maps app: Apple Maps on iOS, the default maps app on Android.
   // A place without coordinates opens by its address instead.
@@ -85,33 +106,87 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
     router.push({ pathname: '/place/[id]', params: { id: place.id, section: 'reviews' } });
   }
 
+  function openAuthor() {
+    if (newestReview?.authorId) {
+      router.push({ pathname: '/user/[id]', params: { id: newestReview.authorId } });
+    }
+  }
+
+  const hasCaption = !!newestReview?.reviewText || !!place.description;
+
   return (
     <View style={styles.card}>
-      <Pressable onPress={onPress} accessibilityRole="button" style={styles.header}>
-        <View style={styles.nameRow}>
-          <Text style={styles.name}>{place.name}</Text>
+      <View style={[styles.photo, { width }]}>
+        <MediaStrip
+          images={images}
+          width={width}
+          heightRatio={PHOTO_HEIGHT_RATIO}
+          onPress={onPress}
+          onSwipePastEnd={onPress}
+        />
+
+        {/* Dark at the bottom, clear at the top, so the white words below are
+            readable on any photo. It covers the bottom 45% and lets touches
+            through to the photo. */}
+        <LinearGradient colors={['transparent', colors.scrim]} pointerEvents="none" style={styles.scrim} />
+
+        {/* The name lets taps through to the photo (so it opens the place); the
+            line under it is the one part that takes a tap, to open the maps app. */}
+        <View style={styles.photoText} pointerEvents="box-none">
+          <View pointerEvents="none">
+            <Text style={styles.title} numberOfLines={2}>
+              {place.name}
+            </Text>
+          </View>
+          <Text style={styles.meta} numberOfLines={1}>
+            <Text onPress={openInMaps} accessibilityRole="link" accessibilityLabel={`Open ${place.name} in maps`}>
+              {placeLine}
+            </Text>
+            {` · ${restOfMeta}`}
+          </Text>
         </View>
-      </Pressable>
-      <Pressable onPress={openInMaps} accessibilityRole="link" accessibilityLabel={`Open ${place.name} in maps`} style={styles.locationRow}>
-        <Text style={styles.location}>
-          {place.city}, {place.country}
-        </Text>
-      </Pressable>
 
-      <MediaStrip images={images} width={width} onPress={onPress} onSwipePastEnd={onPress} />
+        {newestReview && (
+          <View style={styles.userChip}>
+            <UserChip name={newestReview.profileName} userId={newestReview.authorId} onPress={openAuthor} />
+          </View>
+        )}
 
-      <View style={styles.actions}>
-        {newestReview && (
-          <LikeButton isLiked={isLiked} onPress={() => toggleLike.mutate({ reviewId: newestReview.id, like: !isLiked })} />
-        )}
-        {newestReview && (
-          <CommentButton
-            count={newestReview.commentCount ?? 0}
-            onPress={() => setOpenCommentReviewId(newestReview.id)}
-          />
-        )}
-        <BookmarkButton isSaved={isSaved} onPress={handleToggleSave} />
+        <CornerRating rating={place.averageRating} position="topRight" size="large" />
       </View>
+
+      <View style={styles.footer}>
+        <View style={styles.actions}>
+          {newestReview && (
+            <LikeButton
+              isLiked={isLiked}
+              count={newestReview.likeCount}
+              onPress={() => toggleLike.mutate({ reviewId: newestReview.id, like: !isLiked })}
+            />
+          )}
+          {newestReview && (
+            <CommentButton
+              count={newestReview.commentCount ?? 0}
+              onPress={() => setOpenCommentReviewId(newestReview.id)}
+            />
+          )}
+          <BookmarkButton isSaved={isSaved} onPress={toggleSave} />
+        </View>
+
+        {/* The average is on the photo. These two are the ones about you: what
+            your friends think, and what the app thinks you'll think. Friends
+            only appears when there's a number; For you is always drawn, greyed
+            out with a dash when we can't guess yet (see RatingBadge). */}
+        <View style={styles.ratings}>
+          {place.friendsRating !== undefined && <RatingBadge variant="friends" rating={place.friendsRating} />}
+          <RatingBadge
+            variant="forYou"
+            rating={forYou.kind === 'rating' ? forYou.value : undefined}
+            hint={forYou.kind === 'needsMoreInfo' ? forYou.reason : undefined}
+          />
+        </View>
+      </View>
+
       {openCommentReviewId && (
         <CommentsModal
           key={openCommentReviewId}
@@ -120,105 +195,112 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
         />
       )}
 
-      <View style={styles.info}>
-        {/* The three ratings, each a single star and a number: what everyone
-            thinks, what your friends think, what the app thinks you'll think.
-            Five drawn stars twice over said less and took more room -- see
-            docs/design/reference/components/ratings.png.
-
-            Friends and For you only appear when there's a number for them: no
-            friends have rated it, or we can't work out a score for you yet. */}
-        <View style={styles.ratings}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Average rating ${place.averageRating.toFixed(1)} out of 5. Read reviews for ${place.name}`}
-            onPress={() => showPlaceReviews()}
-          >
-            <RatingBadge variant="average" rating={place.averageRating} />
-          </Pressable>
-
-          {place.friendsRating !== undefined && <RatingBadge variant="friends" rating={place.friendsRating} />}
-
-          <RatingBadge
-            variant="forYou"
-            rating={forYou.kind === 'rating' ? forYou.value : undefined}
-            hint={forYou.kind === 'needsMoreInfo' ? forYou.reason : undefined}
-          />
-        </View>
-        <View style={styles.chips}>
-          <Text style={[styles.chip, styles.typeChip]}>{place.placeType}</Text>
-          {place.suitedFor.map((tag) => (
-            <Text key={tag} style={styles.chip}>
-              {tag}
-            </Text>
-          ))}
-        </View>
-        {newestReview?.reviewText ? (
+      {newestReview?.reviewText ? (
+        <View style={styles.caption}>
           <OpenReview review={newestReview} onPress={showPlaceReviews} />
-        ) : (
-          place.description && <Text numberOfLines={2}>{place.description}</Text>
-        )}
-      </View>
+        </View>
+      ) : (
+        !!place.description && (
+          <Text numberOfLines={2} style={[styles.caption, styles.captionText]}>
+            {place.description}
+          </Text>
+        )
+      )}
+
+      {hasCaption && (
+        <Pressable
+          onPress={newestReview?.reviewText ? showPlaceReviews : onPress}
+          accessibilityRole="button"
+          accessibilityLabel={`See more about ${place.name}`}
+          hitSlop={8}
+          style={styles.seeMore}
+        >
+          <Text style={styles.seeMoreText}>See more</Text>
+        </Pressable>
+      )}
     </View>
   );
 });
 
 const styles = StyleSheet.create({
+  // 24pt to the next post.
   card: {
-    paddingBottom: 16,
+    marginHorizontal: spacing.page,
+    paddingBottom: spacing.xl,
   },
-  header: {
-    paddingHorizontal: 12,
-    paddingTop: 8,
+  // The photo, with everything that sits on it. It clips to the rounded corners
+  // and shows a grey block of the same shape while the picture loads.
+  photo: {
+    borderRadius: radius.photoCard,
+    overflow: 'hidden',
+    backgroundColor: colors.fill,
   },
-  locationRow: {
-    paddingHorizontal: 12,
-    paddingBottom: 8,
-    alignSelf: 'flex-start',
+  scrim: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '45%',
   },
-  nameRow: {
+  photoText: {
+    position: 'absolute',
+    left: PHOTO_INSET,
+    right: PHOTO_INSET,
+    bottom: PHOTO_INSET,
+    gap: 2,
+  },
+  title: {
+    fontSize: type.photoTitle,
+    lineHeight: lineHeight.photoTitle,
+    fontWeight: '700',
+    color: colors.textOnDark,
+  },
+  meta: {
+    fontSize: type.label,
+    color: colors.textOnPhotoMuted,
+  },
+  userChip: {
+    position: 'absolute',
+    top: PHOTO_INSET,
+    left: PHOTO_INSET,
+    // Leaves room for the rating on the other side.
+    maxWidth: '60%',
+  },
+  footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    justifyContent: 'space-between',
+    // On a narrow phone the ratings drop to a second line rather than squash.
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
   },
-  name: {
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  location: {
-    color: '#007AFF',
-  },
+  // Pulled left by the buttons' own padding, so the heart lines up with the
+  // photo's edge instead of sitting 10pt inside it.
   actions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    paddingHorizontal: 12,
-    paddingTop: 8,
-  },
-  info: {
-    paddingHorizontal: 12,
-    paddingTop: 8,
-    gap: 6,
+    marginLeft: -POST_ACTION_PADDING,
   },
   ratings: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 6,
   },
-  chip: {
-    paddingHorizontal: 10,
-    paddingVertical: 3,
-    borderRadius: 12,
-    backgroundColor: '#eee',
-    overflow: 'hidden',
+  caption: {
+    marginTop: spacing.md,
   },
-  typeChip: {
-    backgroundColor: '#dbeafe',
+  captionText: {
+    fontSize: type.body,
+    lineHeight: lineHeight.body,
+    color: colors.text,
+  },
+  seeMore: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.md,
+  },
+  seeMoreText: {
+    fontSize: type.label,
+    color: colors.textMuted,
   },
 });
