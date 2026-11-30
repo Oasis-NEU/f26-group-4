@@ -10,6 +10,7 @@ import { CommentsModal } from '@/components/comments-modal';
 import { LikeButton } from '@/components/like-button';
 import { MediaStrip } from '@/components/media-strip';
 import { RatingBadge } from '@/components/ui';
+import { useForYouRating } from '@/hooks/use-for-you';
 import { useIsLiked, useToggleLike } from '@/hooks/use-reviews';
 import { useIsSaved, useToggleSave } from '@/hooks/use-saves';
 import type { Place } from '@/types/place';
@@ -33,6 +34,9 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
   // The heart likes that review (docs/backend-plan.md, open decision 4).
   const isLiked = useIsLiked(newestReview?.id);
   const toggleLike = useToggleLike();
+  // What we think YOU would rate it. undefined hides the badge -- see
+  // src/lib/for-you-rating.ts for when that happens and why.
+  const forYou = useForYouRating(place);
   // Saved or not comes from the shared list of saved ids, so every bookmark for
   // this place flips at once, on every screen.
   // TODO: open the "Save to collection" sheet instead of toggling directly.
@@ -134,7 +138,7 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
 
           {place.friendsRating !== undefined && <RatingBadge variant="friends" rating={place.friendsRating} />}
 
-          {place.algorithmRating !== undefined && <RatingBadge variant="forYou" rating={place.algorithmRating} />}
+          {forYou !== undefined && <RatingBadge variant="forYou" rating={forYou} />}
         </View>
         <View style={styles.chips}>
           <Text style={[styles.chip, styles.typeChip]}>{place.placeType}</Text>

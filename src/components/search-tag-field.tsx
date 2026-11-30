@@ -48,7 +48,12 @@ type SearchTagFieldProps = {
 
   disabled?: boolean;
   appearance?: 'default' | 'outlined';
-  keepResultsOnBlur?: boolean;
+
+  // For long forms: show every match in a scrolling list instead of the first
+  // few, and put the keyboard away after each pick so the rest of the form is
+  // visible. Both are about the same thing -- the field being one of many on a
+  // page you have to see the rest of.
+  showAllResults?: boolean;
 };
 
 // How many results to show at once. Any more and the list takes over the page.
@@ -91,16 +96,20 @@ export function SearchTagField({
   hint,
   disabled = false,
   appearance = 'default',
-  keepResultsOnBlur = false,
+  showAllResults = false,
 }: SearchTagFieldProps) {
   const [query, setQuery] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const results = matchChoices(options, query);
 
   // Closing the results when you tap away is fiddlier than it sounds. Tapping
-  // a result makes the box lose focus FIRST, so closing straight away on blur
-  // would hide the row before the tap landed on it and nothing would get
+  // a result can make the box lose focus FIRST, so closing straight away on
+  // blur would hide the row before the tap landed on it and nothing would get
   // picked. So blur waits a moment, and picking something cancels the wait.
+  //
+  // The screens using this also set keyboardShouldPersistTaps="handled" on
+  // their ScrollView, which lets a tap reach a result without blurring at all.
+  // The wait is the backstop for where that doesn't apply.
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function cancelClose() {
@@ -112,7 +121,6 @@ export function SearchTagField({
 
   function closeSoon() {
     cancelClose();
-    if (keepResultsOnBlur) return;
     closeTimer.current = setTimeout(() => {
       setIsOpen(false);
       // Clear what was typed too. Half-typed text left behind in a closed box
@@ -140,7 +148,7 @@ export function SearchTagField({
     cancelClose();
     setQuery('');
     setIsOpen(false);
-    if (keepResultsOnBlur) Keyboard.dismiss();
+    if (showAllResults) Keyboard.dismiss();
   }
 
   function remove(value: string) {
@@ -151,7 +159,7 @@ export function SearchTagField({
   const notPickedYet: string[] = [];
 
   for (const result of results) {
-    if (!selected.includes(result) && (keepResultsOnBlur || notPickedYet.length < MAX_RESULTS)) {
+    if (!selected.includes(result) && (showAllResults || notPickedYet.length < MAX_RESULTS)) {
       notPickedYet.push(result);
     }
   }

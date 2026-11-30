@@ -11,6 +11,7 @@ import { Place } from '@/types/place';
 import { getCountryFlag } from '@/utils/country-flags';
 import { colors, radius, spacing, TOP_BUFFER, type } from '@/theme';
 import { RatingBadge, Tag } from '@/components/ui';
+import { useForYouRating } from '@/hooks/use-for-you';
 
 // Shows everything about one place. The screen (src/app/(tabs)/(profile,map,explore,saved)/place/[id].tsx) finds the
 // place and hands it here; this component only displays what it's given.
@@ -37,6 +38,9 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
   // TODO: tapping it should open the "save to collection" sheet instead of just toggling.
   const isBookmarked = useIsSaved(place.id);
   const toggleSave = useToggleSave();
+  // What we think YOU would rate it. undefined hides the badge -- see
+  // src/lib/for-you-rating.ts for when that happens and why.
+  const forYou = useForYouRating(place);
   const { showSavePrompt } = useSavePrompt();
 
   // Some sizes depend on how big the phone is, so they have to be measured
@@ -194,9 +198,7 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
               <RatingBadge variant="friends" rating={place.friendsRating} />
             )}
 
-            {place.algorithmRating !== undefined && (
-              <RatingBadge variant="forYou" rating={place.algorithmRating} />
-            )}
+            {forYou !== undefined && <RatingBadge variant="forYou" rating={forYou} />}
           </View>
         </View>
 

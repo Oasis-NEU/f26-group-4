@@ -15,7 +15,7 @@
 //      So the vocabulary can never actually grow where it matters -- on the
 //      places people post.
 //
-//   2. THE MATCH IS THE WHOLE POINT. `Place.algorithmRating` is meant to be
+//   2. THE MATCH IS THE WHOLE POINT. The "For you" rating is meant to be
 //      "how well does this place suit YOU". That question is only answerable
 //      if the words on a person and the words on a place come from one list:
 //      you count how many of someone's interests appear in a place's

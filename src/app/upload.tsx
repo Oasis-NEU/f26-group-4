@@ -405,7 +405,7 @@ export default function UploadPage() {
 
         <SearchTagField
           appearance="outlined"
-          keepResultsOnBlur
+          showAllResults
           label="City *"
           placeholder="Search cities"
           hint="Choose a city or enter its full name."
@@ -421,7 +421,7 @@ export default function UploadPage() {
 
         <SearchTagField
           appearance="outlined"
-          keepResultsOnBlur
+          showAllResults
           label="Country *"
           placeholder="Search countries"
           multiple={false}
@@ -464,7 +464,7 @@ export default function UploadPage() {
 
         <SearchTagField
           appearance="outlined"
-          keepResultsOnBlur
+          showAllResults
           label="Place type *"
           placeholder="Cafe, museum, garden…"
           hint="Pick one."
@@ -490,7 +490,7 @@ export default function UploadPage() {
             decides what a tag is. */}
         <SearchTagField
           appearance="outlined"
-          keepResultsOnBlur
+          showAllResults
           label="Suited for — optional"
           placeholder="Solo, adventure, budget…"
           hint="Help people with similar interests discover this place."
