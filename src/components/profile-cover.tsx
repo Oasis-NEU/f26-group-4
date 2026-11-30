@@ -1,9 +1,11 @@
 import { Image } from 'expo-image';
 import type { ReactNode } from 'react';
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { IconButton } from '@/components/ui';
 import { useCityIdByName, useDestinationPhotos } from '@/hooks/use-cities';
+import { colors, spacing, type } from '@/theme';
 
 // The banner at the top of a profile. Three states, from `coverMode`:
 // - 'custom': the photo the user picked (coverImage).
@@ -25,7 +27,10 @@ import { useCityIdByName, useDestinationPhotos } from '@/hooks/use-cities';
 // built here, so this component doesn't need to know about Profile or Avatar
 // directly -- it just positions whatever's handed to it.
 //
-// Settings (☰) + inbox are own-profile only. Back + ••• menu are for everyone else's.
+// Settings + inbox are own-profile only. Back + ••• menu are for everyone
+// else's. All four are the `overlay` IconButton (docs/design/components.md
+// #icon-buttons): translucent white circles with an ink icon, meant to sit
+// on a photo.
 
 // How far the avatar hangs below the cover into the content area when there
 // IS a cover. Half of the 96px avatar used on the profile screen -- keep
@@ -47,6 +52,9 @@ type ProfileCoverProps = {
   avatar?: ReactNode; // rendered overlapping the cover's bottom edge, centered (or inline, when there's no cover)
   isOwnProfile: boolean;
   pendingRequestCount?: number; // own profile only; the inbox icon's red badge
+  // Omit this to hide the Settings button entirely, rather than show one
+  // that does nothing -- Edit profile already has its own pencil button
+  // here for the cover, and a dead Settings button would just sit behind it.
   onSettingsPress?: () => void;
   onInboxPress?: () => void;
   onBackPress?: () => void;
@@ -124,25 +132,27 @@ export function ProfileCover({
         <>
           <View style={styles.spacer} />
           {pendingRequestCount > 0 && (
-            <Pressable onPress={onInboxPress} style={styles.iconButton}>
-              <Text style={styles.icon}>📥</Text>
+            <View style={styles.iconButtonWrap}>
+              <IconButton name="inbox" variant="overlay" accessibilityLabel="Follow requests" onPress={onInboxPress} />
               <View style={styles.badge}>
                 <Text style={styles.badgeText}>{pendingRequestCount}</Text>
               </View>
-            </Pressable>
+            </View>
           )}
-          <Pressable onPress={onSettingsPress} style={styles.iconButton}>
-            <Text style={styles.icon}>☰</Text>
-          </Pressable>
+          {!!onSettingsPress && (
+            <View style={styles.iconButtonWrap}>
+              <IconButton name="settings" variant="overlay" accessibilityLabel="Settings" onPress={onSettingsPress} />
+            </View>
+          )}
         </>
       ) : (
         <>
-          <Pressable onPress={onBackPress} style={styles.iconButton}>
-            <Text style={styles.icon}>←</Text>
-          </Pressable>
-          <Pressable onPress={onMenuPress} style={styles.iconButton}>
-            <Text style={styles.icon}>•••</Text>
-          </Pressable>
+          <View style={styles.iconButtonWrap}>
+            <IconButton name="back" variant="overlay" accessibilityLabel="Back" onPress={onBackPress} />
+          </View>
+          <View style={styles.iconButtonWrap}>
+            <IconButton name="more" variant="overlay" accessibilityLabel="More options" onPress={onMenuPress} />
+          </View>
         </>
       )}
     </View>
@@ -179,7 +189,7 @@ export function ProfileCover({
 const styles = StyleSheet.create({
   container: {
     height: 160,
-    backgroundColor: '#cfd8e3',
+    backgroundColor: colors.fill,
   },
   image: {
     width: '100%',
@@ -191,9 +201,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   placeholderText: {
-    fontSize: 18,
+    fontSize: type.title, // "a place name" -- that's exactly what this is
     fontWeight: '600',
-    color: '#4a5568',
+    color: colors.textMuted,
   },
   topBar: {
     position: 'absolute',
@@ -202,7 +212,8 @@ const styles = StyleSheet.create({
     right: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
-    padding: 12,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.sm,
   },
   topBarNoCover: {
     position: 'relative',
@@ -210,18 +221,9 @@ const styles = StyleSheet.create({
   spacer: {
     flex: 1,
   },
-  iconButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: 8,
-  },
-  icon: {
-    color: '#fff',
-    fontSize: 16,
+  iconButtonWrap: {
+    position: 'relative',
+    marginLeft: spacing.sm,
   },
   badge: {
     position: 'absolute',

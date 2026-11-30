@@ -36,7 +36,8 @@ type IconName =
   | 'close'
   | 'check'
   | 'eye'
-  | 'eye-off';
+  | 'eye-off'
+  | 'inbox';
 
 // Our name on the left, Feather's name on the right.
 const FEATHER_NAMES = {
@@ -60,6 +61,7 @@ const FEATHER_NAMES = {
   check: 'check',
   eye: 'eye',
   'eye-off': 'eye-off',
+  inbox: 'inbox',
 } as const;
 
 type IconProps = {

@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BadgeDetailCard } from '@/components/badge-detail-card';
 import { BadgeStamp } from '@/components/badge-stamp';
+import { SectionHeading } from '@/components/ui';
 // THEME CODE -- design system. See profile-header.tsx for the convention.
 import { colors, radius, spacing, type } from '@/theme';
 import { BADGE_DEFINITIONS, useBadgesForProfile } from '@/hooks/use-badges';
@@ -143,8 +144,8 @@ export function ProfileBadges({ reviews, goals, profileId, isOwnProfile }: Profi
           })}
 
           {travelerType.length > 0 && (
-            <View>
-              <Text style={styles.sectionLabel}>Traveler type</Text>
+            <View style={styles.travelerType}>
+              <SectionHeading>Traveler type</SectionHeading>
               {travelerType.map(({ category, percent }) => (
                 <Text key={category} style={styles.travelerTypeRow}>
                   {category} {percent}%
@@ -190,11 +191,8 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.sm,
   },
-  sectionLabel: {
-    fontSize: type.small,
-    fontWeight: 'bold',
-    color: colors.text,
-    marginBottom: spacing.xs,
+  travelerType: {
+    gap: spacing.md,
   },
   travelerTypeRow: {
     fontSize: type.small,

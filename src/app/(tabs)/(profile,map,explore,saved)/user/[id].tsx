@@ -15,6 +15,7 @@ import { ProfileInterests } from '@/components/profile-interests';
 import { ProfilePosts, type ProfilePostSummary } from '@/components/profile-posts';
 import { ProfileSkeleton } from '@/components/profile-skeleton';
 import { ProfileStats } from '@/components/profile-stats';
+import { SectionHeading } from '@/components/ui';
 import { colors, radius, spacing, type } from '@/theme';
 import { useBlockUser } from '@/hooks/use-settings';
 import { useProfileCity } from '@/hooks/use-cities';
@@ -117,10 +118,15 @@ export default function UserProfilePage() {
     placeName: review.placeName,
     rating: review.rating,
     thumbnail: review.media[0]?.url || undefined,
+    caption: review.reviewText,
   }));
 
   function openPlace(placeId: string) {
     router.push({ pathname: '/place/[id]', params: { id: placeId } });
+  }
+
+  function openPost(post: ProfilePostSummary) {
+    router.push({ pathname: '/reviews/[id]', params: { id: post.id } });
   }
 
   // Tapping Follow sends a follow (or a request, for a friends-only account);
@@ -203,9 +209,9 @@ export default function UserProfilePage() {
           <ProfileInterests interests={interestNames} />
 
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Places they&apos;ve been</Text>
+            <SectionHeading>Places they&apos;ve been</SectionHeading>
             {postSummaries.length > 0 ? (
-              <ProfilePosts posts={postSummaries} variant="horizontal" onPostPress={openPlace} />
+              <ProfilePosts posts={postSummaries} variant="horizontal" onPostPress={openPost} />
             ) : (
               <Text style={styles.message}>No reviews yet.</Text>
             )}
@@ -289,13 +295,9 @@ const styles = StyleSheet.create({
   contentWithCover: {
     paddingTop: spacing.xl + AVATAR_OVERLAP,
   },
+  // 12pt from the heading down to its content (docs/design/components.md#section-heading).
   section: {
-    gap: spacing.sm,
-  },
-  sectionTitle: {
-    fontSize: type.title,
-    fontWeight: 'bold',
-    color: colors.text,
+    gap: spacing.md,
   },
   bio: {
     fontSize: type.body,
@@ -326,6 +328,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.ink,
   },
   tabLabel: {
+    fontSize: type.label,
     color: colors.textMuted,
     fontWeight: '600',
   },

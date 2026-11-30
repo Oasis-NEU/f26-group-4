@@ -16,6 +16,7 @@ import { ProfileInterests } from '@/components/profile-interests';
 import { ProfilePosts, type ProfilePostSummary } from '@/components/profile-posts';
 import { ProfileSkeleton } from '@/components/profile-skeleton';
 import { ProfileStats } from '@/components/profile-stats';
+import { SectionHeading } from '@/components/ui';
 // THEME CODE -- design system. See profile-header.tsx for the convention.
 import { colors, radius, spacing, TOP_BUFFER, type } from '@/theme';
 import { useProfileCity } from '@/hooks/use-cities';
@@ -104,6 +105,7 @@ export default function ProfilePage() {
     placeName: review.placeName,
     rating: review.rating,
     thumbnail: review.media[0]?.url || undefined,
+    caption: review.reviewText,
   }));
 
   const checklistInput: ChecklistInput = {
@@ -115,6 +117,10 @@ export default function ProfilePage() {
 
   function openPlace(placeId: string) {
     router.push({ pathname: '/place/[id]', params: { id: placeId } });
+  }
+
+  function openPost(post: ProfilePostSummary) {
+    router.push({ pathname: '/reviews/[id]', params: { id: post.id } });
   }
 
   return (
@@ -167,11 +173,11 @@ export default function ProfilePage() {
 
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>Places I&apos;ve been</Text>
+              <SectionHeading>Places I&apos;ve been</SectionHeading>
               {/* TODO: no full-grid "see all" screen yet -- this row is the only view for now. */}
             </View>
             {postSummaries.length > 0 ? (
-              <ProfilePosts posts={postSummaries} variant="horizontal" onPostPress={openPlace} />
+              <ProfilePosts posts={postSummaries} variant="horizontal" onPostPress={openPost} />
             ) : (
               <Text style={styles.message}>You haven&apos;t reviewed anywhere yet.</Text>
             )}
@@ -179,7 +185,7 @@ export default function ProfilePage() {
 
           {suggestedFriends.length > 0 && (
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Suggested friends</Text>
+              <SectionHeading>Suggested friends</SectionHeading>
               <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.friendsRow}>
                 {suggestedFriends.map(({ profile: friend, reason }) => (
                   <FriendSuggestion
@@ -287,18 +293,14 @@ const styles = StyleSheet.create({
   contentWithCover: {
     paddingTop: spacing.xl + AVATAR_OVERLAP,
   },
+  // 12pt from the heading down to its content (docs/design/components.md#section-heading).
   section: {
-    gap: spacing.sm,
+    gap: spacing.md,
   },
   sectionHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  sectionTitle: {
-    fontSize: type.title,
-    fontWeight: 'bold',
-    color: colors.text,
   },
   bio: {
     fontSize: type.body,
@@ -328,6 +330,7 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.ink,
   },
   tabLabel: {
+    fontSize: type.label,
     color: colors.textMuted,
     fontWeight: '600',
   },

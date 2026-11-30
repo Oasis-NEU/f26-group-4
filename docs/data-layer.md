@@ -208,6 +208,7 @@ What exists, on Supabase. Functions about the signed-in user don't take their id
 | | `getSavedCollectionIds(placeId)`, `renameCollection`, `deleteCollection`, `addToCollection` | **add** for the save sheet |
 | `posts.ts` | `createPost(fields: UploadFields): SavedPost` | uploads the photos, then `create_review()`, which adds the city and place if they're new |
 | `reviews.ts` | `getReviewsByAuthor(authorId): AuthoredReview[]` | |
+| | `getReviewById(id): AuthoredReview \| null` | one post, opened directly -- reviews/[id] |
 | | `getLikedReviewIds(): string[]` | every review the signed-in user liked |
 | | `likeReview(reviewId)`, `unlikeReview(reviewId)` | |
 | | `getReviewComments(reviewId)`, `addReviewComment(reviewId, text)` | Replies to one review |
@@ -252,6 +253,7 @@ Every hook that takes one id also accepts `undefined`, and waits until the id is
 | | `useCreateCollection()`, `useCanAddSubCollection(id)`, `useRulesAbove(parentId)` | `createCollection`; the other two work out the nesting from `useCollections()` with `src/lib/collection-tree.ts` | New collection, Collection |
 | | `useCollectionsContaining(placeId)`, `useRenameCollection()`, `useDeleteCollection()`, `useAddToCollection()` | **add** with the save sheet | |
 | `use-reviews.ts` | `useReviewsByUser(userId)`, `useIsLiked(reviewId)`, `useToggleLike()` | `getReviewsByAuthor`, `getLikedReviewIds`, `likeReview` / `unlikeReview` | Profile, `PlaceCard` |
+| | `useReview(id)` | `getReviewById` | reviews/[id] |
 | | `useReviewComments(reviewId)`, `useAddReviewComment(reviewId)` | `getReviewComments`, `addReviewComment` | Comments modal |
 | | `useCreatePost()` | `createPost` | Upload |
 | `use-profiles.ts` | `useProfile(id)`, `useProfilesByIds(ids)`, `useUpdateProfile()` | `getProfile`, `getProfilesByIds`, `updateProfile` | Profile, Edit profile, Settings, connections/[id] |
@@ -311,6 +313,10 @@ From the wireframe at `https://claude.ai/artifact/88movwt1s8KE6VCvvwvUrx` (badge
 - **Badges are public**, same as reviews: anyone can read anyone's `user_badges` rows, except people the badge's owner has blocked (`user_badges: read, except by people who blocked you`, matching the reviews policy). Only the badge's owner can ever write it. On your own profile, the Badges tab grid (`EarnedBadges` in `profile-badges.tsx`) also shows what you haven't earned yet, greyed out, as a checklist; on someone else's it only shows what they've actually earned -- a wall of "???" for a stranger's unearned badges isn't useful the way it is for your own.
 - **No backfill job yet.** `backfilled` exists on `user_badges` for the wireframe's launch-day idea (compute everyone's badges once, retroactively, with one combined screen instead of a flood of pop-ups) but nothing sets it; every badge from here on is earned live.
 - **Starter badges sit alongside the Profile Checklist, not instead of it.** `ProfileChecklist` (the "Complete your profile" card) stays exactly as it was -- still the reminder of what's left, still hides itself once you've done all four. Passport Photo, First Stamp and Travel Buddies are each one of those same four steps, as their own badge/pop-up moment; Cleared for Takeoff is finishing all four.
+
+## Post detail
+
+`reviews/[id]` used to be a redirect to the place it's about ("Keep old review links working after moving the list into Place Details"). It's a real screen again: tapping a post from a profile's "Places I've been" opens it directly -- its own photo(s), rating, full review text, and the existing `CommentsModal`/`useToggleLike` -- rather than landing on the place with the post itself buried at the bottom of its reviews. There's still no separate "post" table; this is just a focused view of one row of `reviews`, via the new `getReviewById`/`useReview(id)`. Opening the place it's about, or the person who posted it, are both still one tap away from here.
 
 ## Dream trip cover
 

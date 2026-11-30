@@ -33,6 +33,19 @@ export async function getReviewsByAuthor(authorId: string): Promise<AuthoredRevi
   );
 }
 
+// One review by its own id, for opening a post directly (reviews/[id].tsx) --
+// there's no standalone "post" table, a review already is one.
+export async function getReviewById(id: string): Promise<AuthoredReview | null> {
+  const { data, error } = await supabase
+    .from('reviews')
+    .select(`${REVIEW_SELECT}, place:places(id, name, place_type, address, website, city:cities(name, country))`)
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  const row = data as unknown as AuthoredRow | null;
+  return row?.place ? { ...toReview(row, row.place), placeName: row.place.name } : null;
+}
+
 // Ids of every review the signed-in user liked. Shared by every heart, the way
 // getSavedPlaceIds is shared by every bookmark.
 export async function getLikedReviewIds(): Promise<string[]> {
