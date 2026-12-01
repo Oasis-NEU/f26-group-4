@@ -1,50 +1,29 @@
-import { router, Stack } from 'expo-router';
-import { Pressable, Text } from 'react-native';
+import { Stack } from 'expo-router';
 
-import { colors, spacing, TOP_BUFFER } from '@/theme';
+import { colors } from '@/theme';
 
 export const unstable_settings = { anchor: 'index' };
 
-// Settings' own Stack, so each page gets a native back button + title without
-// the root layout needing to know about every settings screen individually.
+// Settings' own Stack, so the settings screens push and swipe back like any
+// other stack without the root layout needing to know about each one.
 //
-// Every sub-page below just uses the plain default headerLeft -- React
-// Navigation already draws a working back button for them on its own, since
-// index.tsx exists before them in this stack's own history.
+// The Stack draws no header. Every screen draws the design's large-title
+// header itself instead -- a white back circle above a 32pt title
+// (LargeTitleHeader, via SettingsPage) -- so it looks the same on the web as
+// on a phone, and the title scrolls with the page
+// (docs/design/screens.md, "Settings").
 //
-// index is the one exception: it's the FIRST screen in this stack, so there's
-// nothing within the stack for an automatic back button to point to, and the
-// root stack never draws a header for "settings" at all (headerShown: false
-// there, so this stack's own headers show instead, not a second one on top).
-// Without a plain back arrow here, the main Settings page has no way back to
-// Profile at all.
-function backToProfile() {
-  // router.back() only works if there's a screen to go back TO. A direct link
-  // to /settings (a refreshed browser tab, a bookmark) has no history, so this
-  // falls back to Profile directly -- same pattern as PlaceDetails' own Back button.
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace('/profile');
-  }
-}
-
+// The first screen, index, has no Settings screen under it, so its back
+// circle goes to Profile (SettingsPage's `isRoot`). The others go back to the
+// screen under them -- index is always there, thanks to the anchor above,
+// even when a link opens a settings page directly.
+//
+// The titles below aren't drawn any more (each screen passes its own to
+// SettingsPage); they're left so every screen still has its name here too.
 export default function SettingsLayout() {
   return (
-    // contentStyle adds a buffer under the header on every settings page, so the
-    // first row (e.g. the profile card) is never tucked against or under it.
-    <Stack screenOptions={{ gestureEnabled: true, contentStyle: { paddingTop: spacing.lg + TOP_BUFFER } }}>
-      <Stack.Screen
-        name="index"
-        options={{
-          title: 'Settings',
-          headerLeft: () => (
-            <Pressable onPress={backToProfile} hitSlop={8} accessibilityRole="button" accessibilityLabel="Back to profile">
-              <Text style={{ fontSize: 24, color: colors.text }}>‹</Text>
-            </Pressable>
-          ),
-        }}
-      />
+    <Stack screenOptions={{ headerShown: false, gestureEnabled: true, contentStyle: { backgroundColor: colors.canvas } }}>
+      <Stack.Screen name="index" options={{ title: 'Settings' }} />
       <Stack.Screen name="privacy" options={{ title: 'Privacy' }} />
       <Stack.Screen name="close-friends" options={{ title: 'Close friends' }} />
       <Stack.Screen name="blocked" options={{ title: 'Blocked accounts' }} />

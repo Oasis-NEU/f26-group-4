@@ -1,13 +1,19 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
+import { FilterPill } from '@/components/ui';
+import { spacing } from '@/theme';
 import type { StatusSharing } from '@/types/profile';
 
-// Three independent checkboxes for how much of a status to share -- country,
+// Three independent toggles for how much of a status to share -- country,
 // city and dates -- replacing the old single "how much" ladder (hidden ->
 // country -> city -> full). Dates only has an effect when country is also on
 // (see trimStatus in status-text.ts), but this doesn't block picking it on
 // its own; the live "they'd see: ..." preview next to this already makes
 // that obvious.
+//
+// Each one is a filter pill (docs/design/components.md#filter-pills): white
+// with a hairline when it's off, black when it's on. Unlike OptionPills, any
+// number of them can be on at once.
 
 type SharingTogglesProps = {
   value: StatusSharing;
@@ -23,65 +29,24 @@ const FIELDS: { key: keyof StatusSharing; label: string }[] = [
 export function SharingToggles({ value, onChange }: SharingTogglesProps) {
   return (
     <View style={styles.row}>
-      {FIELDS.map(({ key, label }) => {
-        const checked = value[key];
-        return (
-          <Pressable
-            key={key}
-            style={[styles.pill, checked && styles.pillChecked]}
-            onPress={() => onChange({ ...value, [key]: !checked })}
-          >
-            <View style={[styles.box, checked && styles.boxChecked]}>{checked && <Text style={styles.check}>✓</Text>}</View>
-            <Text style={[styles.label, checked && styles.labelChecked]}>{label}</Text>
-          </Pressable>
-        );
-      })}
+      {FIELDS.map(({ key, label }) => (
+        <FilterPill
+          key={key}
+          label={label}
+          surface
+          selected={value[key]}
+          onPress={() => onChange({ ...value, [key]: !value[key] })}
+        />
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Pills sit 8pt apart (docs/design/README.md, rule 10).
   row: {
     flexDirection: 'row',
-    gap: 6,
-  },
-  pill: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#ccc',
-  },
-  pillChecked: {
-    borderColor: '#2A9D8F',
-  },
-  box: {
-    width: 16,
-    height: 16,
-    borderRadius: 4,
-    borderWidth: 1.5,
-    borderColor: '#999',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boxChecked: {
-    backgroundColor: '#2A9D8F',
-    borderColor: '#2A9D8F',
-  },
-  check: {
-    color: '#fff',
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  label: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  labelChecked: {
-    color: '#2A9D8F',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
 });

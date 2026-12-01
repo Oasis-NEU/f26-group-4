@@ -5,12 +5,17 @@ import { captureRef } from 'react-native-view-shot';
 
 import { BadgeStamp } from '@/components/badge-stamp';
 import { ConfettiBurst } from '@/components/confetti-burst';
-import { colors, radius, spacing, type } from '@/theme';
+import { Button, Tag } from '@/components/ui';
+import { colors, letterSpacing, lineHeight, radius, spacing, type } from '@/theme';
 
 // The shared modal body for a badge, used both by BadgeCelebrationHost (a
 // brand new badge, with confetti) and by tapping any badge on the Badges
 // tab grid (a plain look at one you already have, or a hint for one you
 // don't) -- see profile-badges.tsx. Same stamp, same layout, same Share.
+//
+// The card is the warm canvas with 22pt corners, the white stamp sits on it,
+// and the buttons are the shared 48pt ones. "New badge" is a tag in sentence
+// case rather than shouted capitals (docs/design/README.md, rule 8).
 
 type BadgeDetailCardProps = {
   visible: boolean;
@@ -70,7 +75,16 @@ export function BadgeDetailCard({
       <View style={styles.card}>
         {!!confetti && <ConfettiBurst size={confetti} />}
 
-        {!!kindLabel && <Text style={[styles.kind, kindMuted && styles.kindMuted]}>{kindLabel}</Text>}
+        {/* Tag lines itself up on the left of its row, so it sits in a View of
+            its own size, which the card centres. */}
+        {!!kindLabel &&
+          (kindMuted ? (
+            <Text style={styles.kindMuted}>{kindLabel}</Text>
+          ) : (
+            <View>
+              <Tag label={kindLabel} size="small" />
+            </View>
+          ))}
 
         <View style={styles.stampWrap}>
           <BadgeStamp icon={icon} level={level} locked={locked} revealed={revealed} tilted size={96} />
@@ -88,20 +102,20 @@ export function BadgeDetailCard({
         )}
 
         <View style={styles.actions}>
-          <Pressable style={[styles.primaryButton, !shareable && styles.primaryButtonAlone]} onPress={onPrimaryPress}>
-            <Text style={styles.primaryButtonText}>{primaryLabel}</Text>
-          </Pressable>
+          <View style={styles.action}>
+            <Button label={primaryLabel} size="large" align="stretch" onPress={onPrimaryPress} />
+          </View>
           {shareable && (
-            <Pressable style={styles.secondaryButton} onPress={share}>
-              <Text style={styles.secondaryButtonText}>Share</Text>
-            </Pressable>
+            <View style={styles.action}>
+              <Button label="Share" variant="secondary" size="large" align="stretch" onPress={share} />
+            </View>
           )}
         </View>
 
         {!!onSeeAllPress && (
-          <Pressable onPress={onSeeAllPress} hitSlop={8}>
-            <Text style={styles.seeAllLink}>See all badges</Text>
-          </Pressable>
+          <View style={styles.seeAll}>
+            <Button label="See all badges" variant="link" onPress={onSeeAllPress} />
+          </View>
         )}
       </View>
 
@@ -125,24 +139,20 @@ const styles = StyleSheet.create({
   },
   card: {
     position: 'absolute',
-    left: 32,
-    right: 32,
+    left: spacing.xl,
+    right: spacing.xl,
     top: '22%',
-    backgroundColor: colors.background,
-    borderRadius: radius.card,
+    backgroundColor: colors.canvas,
+    borderRadius: radius.photoCard,
     paddingVertical: spacing.xl,
     paddingHorizontal: spacing.lg,
     alignItems: 'center',
     gap: spacing.sm,
   },
-  kind: {
-    fontSize: type.small,
-    fontWeight: '700',
-    color: colors.link,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
+  // "Level up" is quieter than a brand new badge: grey words, no tag.
   kindMuted: {
+    fontSize: type.label,
+    fontWeight: '600',
     color: colors.textMuted,
   },
   stampWrap: {
@@ -150,12 +160,14 @@ const styles = StyleSheet.create({
   },
   name: {
     fontSize: type.title,
-    fontWeight: 'bold',
+    fontWeight: '800',
+    letterSpacing: letterSpacing.title,
     color: colors.text,
     textAlign: 'center',
   },
   description: {
     fontSize: type.body,
+    lineHeight: lineHeight.body,
     color: colors.textMuted,
     textAlign: 'center',
   },
@@ -170,8 +182,8 @@ const styles = StyleSheet.create({
   dot: {
     width: 8,
     height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.line,
+    borderRadius: radius.round,
+    backgroundColor: colors.hairline,
   },
   dotFilled: {
     backgroundColor: colors.ink,
@@ -179,59 +191,35 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     gap: spacing.sm,
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
     alignSelf: 'stretch',
   },
-  primaryButton: {
+  action: {
     flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.round,
-    backgroundColor: colors.ink,
-    alignItems: 'center',
   },
-  primaryButtonAlone: {
-    flexGrow: 0,
-    alignSelf: 'center',
-    paddingHorizontal: spacing.xl,
-  },
-  primaryButtonText: {
-    color: colors.background,
-    fontWeight: '700',
-  },
-  secondaryButton: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    borderRadius: radius.round,
-    borderWidth: 1,
-    borderColor: colors.line,
-    alignItems: 'center',
-  },
-  secondaryButtonText: {
-    color: colors.text,
-    fontWeight: '700',
-  },
-  seeAllLink: {
-    fontSize: type.small,
-    color: colors.link,
+  seeAll: {
     marginTop: spacing.xs,
   },
+  // What Share captures. The canvas colour, so the picture looks like the app.
   shareCard: {
     position: 'absolute',
     top: -2000,
     left: 0,
     width: 280,
     padding: spacing.xl,
-    backgroundColor: colors.background,
+    backgroundColor: colors.canvas,
     alignItems: 'center',
     gap: spacing.sm,
   },
   shareName: {
-    fontSize: type.heading,
-    fontWeight: 'bold',
+    fontSize: type.title,
+    fontWeight: '800',
+    letterSpacing: letterSpacing.title,
     color: colors.text,
+    textAlign: 'center',
   },
   shareLine: {
-    fontSize: type.small,
+    fontSize: type.label,
     color: colors.textMuted,
     textAlign: 'center',
   },

@@ -16,5 +16,6 @@ export { KeyboardSafeView } from './keyboard-safe-view';
 export { RatingBadge } from './rating-badge';
 export { SearchField } from './search-field';
 export { SectionHeading } from './section-heading';
+export { Switch } from './switch';
 export { Tag } from './tag';
 export { ViewToggle } from './view-toggle';

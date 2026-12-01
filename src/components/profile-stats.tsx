@@ -15,7 +15,15 @@ type StatProps = {
 
 function Stat({ label, value, onPress }: StatProps) {
   return (
-    <Pressable style={styles.stat} onPress={onPress} disabled={!onPress}>
+    <Pressable
+      style={styles.stat}
+      onPress={onPress}
+      disabled={!onPress}
+      // The number and its word are about 36pt tall; this reaches 44.
+      hitSlop={spacing.xs}
+      accessibilityRole={onPress ? 'button' : undefined}
+      accessibilityLabel={`${value} ${label.toLowerCase()}`}
+    >
       <Text style={styles.statValue}>{value}</Text>
       <Text style={styles.statLabel}>{label}</Text>
     </Pressable>
@@ -49,7 +57,7 @@ export function ProfileStats({
         <Stat label="Following" value={followingCount} onPress={onPressFollowing} />
       </View>
 
-      {overlapText && <Text style={styles.overlap}>{overlapText}</Text>}
+      {!!overlapText && <Text style={styles.overlap}>{overlapText}</Text>}
     </View>
   );
 }
@@ -62,20 +70,23 @@ const styles = StyleSheet.create({
   },
   stat: {
     alignItems: 'center',
+    minWidth: 56,
   },
+  // Heavy numbers, calm labels -- the same contrast as the design's headlines
+  // and body text (docs/design/README.md, rule 8).
   statValue: {
     fontSize: type.heading,
-    fontWeight: 'bold',
+    fontWeight: '800',
     color: colors.text,
   },
   statLabel: {
-    fontSize: type.small,
+    fontSize: type.label,
     color: colors.textMuted,
   },
   overlap: {
     marginTop: spacing.sm,
     textAlign: 'center',
-    fontSize: type.small,
+    fontSize: type.label,
     color: colors.textMuted,
   },
 });

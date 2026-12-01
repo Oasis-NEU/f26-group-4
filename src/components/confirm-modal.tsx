@@ -1,8 +1,18 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { Button } from '@/components/ui';
+import { colors, letterSpacing, lineHeight, radius, spacing, type } from '@/theme';
+
 // A generic "are you sure" dialog: friends-only on/off, log out, delete
-// account. A plain Modal (not the OS Alert) so it renders consistently on
-// web too. `destructive` makes the confirm button red (delete account, etc).
+// account, block. A plain Modal (not the OS Alert) so it renders consistently
+// on web too.
+//
+// The card is the warm canvas with 22pt corners, a heavy title, and the
+// shared 48pt buttons: the black main button to go ahead, the pale one to back
+// out. The design system has no red button -- colour means identity, not
+// danger (docs/design/README.md, rule 3) -- so `destructive` doesn't change
+// the colour yet. The callers still pass it, so a destructive look can come
+// back in one place if the team adds one.
 
 type ConfirmModalProps = {
   visible: boolean;
@@ -21,73 +31,57 @@ export function ConfirmModal({
   message,
   confirmLabel,
   cancelLabel = 'Cancel',
-  destructive = false,
   onConfirm,
   onCancel,
 }: ConfirmModalProps) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable style={styles.backdrop} onPress={onCancel} />
+      <Pressable style={styles.backdrop} onPress={onCancel} accessibilityRole="button" accessibilityLabel={cancelLabel} />
       <View style={styles.card}>
-        <Text style={styles.title}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
         <Text style={styles.message}>{message}</Text>
-        <Pressable style={[styles.confirmButton, destructive && styles.destructiveButton]} onPress={onConfirm}>
-          <Text style={styles.confirmText}>{confirmLabel}</Text>
-        </Pressable>
-        <Pressable style={styles.cancelButton} onPress={onCancel}>
-          <Text style={styles.cancelText}>{cancelLabel}</Text>
-        </Pressable>
+        <View style={styles.buttons}>
+          <Button label={confirmLabel} size="large" align="stretch" onPress={onConfirm} />
+          <Button label={cancelLabel} variant="secondary" size="large" align="stretch" onPress={onCancel} />
+        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  // No token for the dimmed backdrop yet (docs/design doesn't draw one).
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.4)',
   },
   card: {
     position: 'absolute',
-    left: 32,
-    right: 32,
+    left: spacing.xl,
+    right: spacing.xl,
     top: '32%',
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 20,
+    backgroundColor: colors.canvas,
+    borderRadius: radius.photoCard,
+    padding: spacing.xl,
   },
   title: {
-    fontSize: 17,
-    fontWeight: 'bold',
+    fontSize: type.title,
+    fontWeight: '800',
+    letterSpacing: letterSpacing.title,
+    color: colors.text,
     textAlign: 'center',
   },
   message: {
-    fontSize: 14,
-    color: '#666',
+    marginTop: spacing.sm,
+    fontSize: type.body,
+    lineHeight: lineHeight.body,
+    color: colors.textMuted,
     textAlign: 'center',
-    marginTop: 6,
-    marginBottom: 16,
   },
-  confirmButton: {
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: '#2A9D8F',
-    alignItems: 'center',
-  },
-  destructiveButton: {
-    backgroundColor: '#e53e3e',
-  },
-  confirmText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  cancelButton: {
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  cancelText: {
-    fontWeight: '600',
+  buttons: {
+    marginTop: spacing.lg,
+    gap: spacing.sm,
   },
 });

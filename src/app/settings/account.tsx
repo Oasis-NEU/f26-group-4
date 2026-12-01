@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { ConfirmModal } from '@/components/confirm-modal';
-import { SettingsRow } from '@/components/settings-row';
+import { SettingsPage } from '@/components/settings-page';
+import { SettingsGroup, SettingsRow } from '@/components/settings-row';
 import { useSession } from '@/hooks/use-session';
+import { colors, spacing, type } from '@/theme';
 
 // Your account: the email you sign in with, logging out, and deleting the
 // account for good. Changing your email or password needs its own flow, which
@@ -37,20 +39,19 @@ export default function AccountScreen() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.note}>Only you can see these.</Text>
-
-      <View style={styles.card}>
-        <SettingsRow title="Email" subtitle={user?.email ?? ''} />
-        <View style={styles.divider} />
-        <SettingsRow title="Password" subtitle="Changing it isn't built yet" />
+    <SettingsPage title="Account">
+      <View style={styles.block}>
+        <Text style={styles.note}>Only you can see these.</Text>
+        <SettingsGroup>
+          <SettingsRow title="Email" subtitle={user?.email ?? ''} />
+          <SettingsRow title="Password" subtitle="Changing it isn't built yet" />
+        </SettingsGroup>
       </View>
 
-      <View style={[styles.card, styles.cardSpaced]}>
+      <SettingsGroup>
         <SettingsRow title="Log out" onPress={handleLogOut} />
-        <View style={styles.divider} />
         <SettingsRow title="Delete account" destructive onPress={() => setIsDeleteOpen(true)} />
-      </View>
+      </SettingsGroup>
 
       {!!error && <Text style={styles.error}>{error}</Text>}
 
@@ -63,42 +64,22 @@ export default function AccountScreen() {
         onConfirm={handleDelete}
         onCancel={() => setIsDeleteOpen(false)}
       />
-    </ScrollView>
+    </SettingsPage>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
+  block: {
+    gap: spacing.sm,
   },
   note: {
-    fontSize: 12,
-    color: '#888',
-    marginBottom: 8,
-    marginLeft: 4,
+    fontSize: type.label,
+    color: colors.textMuted,
   },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  cardSpaced: {
-    marginTop: 16,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#f0f0f0',
-    marginLeft: 16,
-  },
+  // There's no red in the design system; this is the darkened pink AuthInput
+  // already uses for errors.
   error: {
-    marginTop: 12,
-    marginLeft: 4,
-    fontSize: 14,
-    color: '#c62828',
+    fontSize: type.label,
+    color: colors.roseText,
   },
 });

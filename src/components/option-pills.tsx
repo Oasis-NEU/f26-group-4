@@ -1,9 +1,16 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+
+import { FilterPill } from '@/components/ui';
+import { spacing } from '@/theme';
 
 // A row of selectable pills for a small, fixed set of choices -- used for
 // every "pick one of a few options" control in Settings (Map visibility,
-// "Lives in" visibility, status sharing levels, etc), so they all look and
-// behave the same.
+// "Lives in" visibility, the travel goal, etc), so they all look and behave
+// the same.
+//
+// They're the filter pills (docs/design/screens.md, "Settings": "Option pills
+// look like filter pills"): white with a hairline when off, black when on.
+// Exactly one is on at a time.
 
 type OptionPillsProps<T extends string> = {
   options: { value: T; label: string }[];
@@ -15,40 +22,23 @@ export function OptionPills<T extends string>({ options, selected, onSelect }: O
   return (
     <View style={styles.row}>
       {options.map((option) => (
-        <Pressable
+        <FilterPill
           key={option.value}
-          style={[styles.pill, selected === option.value && styles.pillSelected]}
+          label={option.label}
+          surface
+          selected={selected === option.value}
           onPress={() => onSelect(option.value)}
-        >
-          <Text style={[styles.pillText, selected === option.value && styles.pillTextSelected]}>{option.label}</Text>
-        </Pressable>
+        />
       ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Pills sit 8pt apart and wrap onto a new line if they run out of room.
   row: {
     flexDirection: 'row',
-    gap: 6,
-  },
-  pill: {
-    flex: 1,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    alignItems: 'center',
-  },
-  pillSelected: {
-    backgroundColor: '#2A9D8F',
-    borderColor: '#2A9D8F',
-  },
-  pillText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  pillTextSelected: {
-    color: '#fff',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
 });

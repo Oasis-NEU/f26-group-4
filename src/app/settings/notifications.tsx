@@ -1,7 +1,10 @@
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
-import { SettingsRow } from '@/components/settings-row';
+import { SettingsPage } from '@/components/settings-page';
+import { SettingsGroup, SettingsRow } from '@/components/settings-row';
+import { Switch } from '@/components/ui';
 import { useSettings, useUpdateSettings } from '@/hooks/use-settings';
+import { colors, spacing, type } from '@/theme';
 import type { Settings } from '@/types/settings';
 
 export default function NotificationsScreen() {
@@ -19,94 +22,91 @@ export default function NotificationsScreen() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <View style={styles.card}>
+    <SettingsPage title="Notifications">
+      <SettingsGroup>
         <SettingsRow
           title="Pause all"
-          right={<Switch value={notifications.paused} onValueChange={(value) => patchNotifications({ paused: value })} />}
+          right={
+            <Switch
+              value={notifications.paused}
+              accessibilityLabel="Pause all"
+              onValueChange={(value) => patchNotifications({ paused: value })}
+            />
+          }
         />
-      </View>
+      </SettingsGroup>
 
-      <View style={[styles.card, styles.cardSpaced, notifications.paused && styles.cardDisabled]}>
-        <SettingsRow
-          title="Someone follows me"
-          right={
-            <Switch
-              value={notifications.newFollower}
-              disabled={notifications.paused}
-              onValueChange={(value) => patchNotifications({ newFollower: value })}
+      <View style={styles.block}>
+        {/* Faded while everything's paused, to show these are on hold. */}
+        <View style={notifications.paused && styles.disabled}>
+          <SettingsGroup>
+            <SettingsRow
+              title="Someone follows me"
+              right={
+                <Switch
+                  value={notifications.newFollower}
+                  disabled={notifications.paused}
+                  accessibilityLabel="Someone follows me"
+                  onValueChange={(value) => patchNotifications({ newFollower: value })}
+                />
+              }
             />
-          }
-        />
-        <View style={styles.divider} />
-        <SettingsRow
-          title="Someone likes or comments on my post"
-          right={
-            <Switch
-              value={notifications.likesAndComments}
-              disabled={notifications.paused}
-              onValueChange={(value) => patchNotifications({ likesAndComments: value })}
+            <SettingsRow
+              title="Someone likes or comments on my post"
+              right={
+                <Switch
+                  value={notifications.likesAndComments}
+                  disabled={notifications.paused}
+                  accessibilityLabel="Someone likes or comments on my post"
+                  onValueChange={(value) => patchNotifications({ likesAndComments: value })}
+                />
+              }
             />
-          }
-        />
-        <View style={styles.divider} />
-        <SettingsRow
-          title="A close friend updates their status"
-          right={
-            <Switch
-              value={notifications.closeFriendStatus}
-              disabled={notifications.paused}
-              onValueChange={(value) => patchNotifications({ closeFriendStatus: value })}
+            <SettingsRow
+              title="A close friend updates their status"
+              right={
+                <Switch
+                  value={notifications.closeFriendStatus}
+                  disabled={notifications.paused}
+                  accessibilityLabel="A close friend updates their status"
+                  onValueChange={(value) => patchNotifications({ closeFriendStatus: value })}
+                />
+              }
             />
-          }
-        />
-        <View style={styles.divider} />
-        <SettingsRow title="Trip overlap alerts" subtitle="Later" right={<Switch value={false} disabled />} />
-      </View>
+            <SettingsRow
+              title="Trip overlap alerts"
+              subtitle="Later"
+              right={<Switch value={false} disabled accessibilityLabel="Trip overlap alerts" />}
+            />
+          </SettingsGroup>
+        </View>
 
-      <Text style={styles.footnote}>
-        For one specific person, tap 🔔 on their profile. These switches are for everything else.
-      </Text>
+        <Text style={styles.footnote}>
+          For one specific person, tap the bell on their profile. These switches are for everything else.
+        </Text>
+      </View>
 
       {updateSettings.isError && <Text style={styles.error}>Couldn&apos;t save. Try again.</Text>}
-    </ScrollView>
+    </SettingsPage>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
+  block: {
+    gap: spacing.sm,
   },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  cardSpaced: {
-    marginTop: 16,
-  },
-  cardDisabled: {
+  disabled: {
     opacity: 0.5,
   },
-  divider: {
-    height: 1,
-    backgroundColor: '#f0f0f0',
-    marginLeft: 16,
-  },
   footnote: {
-    marginTop: 16,
-    fontSize: 12,
-    color: '#888',
+    fontSize: type.label,
+    color: colors.textMuted,
   },
+  // There's no red in the design system; this is the darkened pink AuthInput
+  // already uses for errors.
   error: {
-    marginTop: 12,
-    color: '#e53e3e',
-    fontSize: 13,
+    color: colors.roseText,
+    fontSize: type.label,
     textAlign: 'center',
   },
 });

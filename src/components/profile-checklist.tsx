@@ -1,11 +1,16 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { Icon } from '@/components/ui';
 // THEME CODE -- design system. See profile-header.tsx for the convention.
-import { colors, radius, spacing, type } from '@/theme';
+import { borderWidth, colors, radius, spacing, type } from '@/theme';
 
 // The "Complete your profile" card on your own profile. Four steps, calculated
 // from the profile + counts each time (nothing about "completeness" is stored).
 // Hides itself once all four are done.
+//
+// A white card on the canvas (docs/design/README.md, rule 1), with a bar for
+// how far along you are and a black tick for each step that's done -- black
+// is this design's "done/on" colour.
 
 export type ChecklistStep = {
   id: 'photo' | 'bio' | 'firstPost' | 'follow3';
@@ -43,12 +48,29 @@ export function ProfileChecklist({ input }: ProfileChecklistProps) {
 
   return (
     <View style={styles.card}>
-      <Text style={styles.title}>
-        Complete your profile ({doneCount}/{steps.length})
-      </Text>
+      <View style={styles.titleRow}>
+        <Text accessibilityRole="header" style={styles.title}>
+          Complete your profile
+        </Text>
+        <Text style={styles.count}>
+          {doneCount} of {steps.length}
+        </Text>
+      </View>
+
+      <View style={styles.track}>
+        <View style={[styles.fill, { width: `${(doneCount / steps.length) * 100}%` }]} />
+      </View>
+
       {steps.map((step) => (
-        <View key={step.id} style={styles.row}>
-          <Text style={styles.checkbox}>{step.done ? '✓' : '○'}</Text>
+        <View
+          key={step.id}
+          style={styles.row}
+          accessible
+          accessibilityLabel={`${step.label}, ${step.done ? 'done' : 'not done yet'}`}
+        >
+          <View style={[styles.check, step.done && styles.checkDone]}>
+            {step.done && <Icon name="check" size={12} color={colors.textOnDark} />}
+          </View>
           <Text style={[styles.label, step.done && styles.labelDone]}>{step.label}</Text>
         </View>
       ))}
@@ -59,28 +81,56 @@ export function ProfileChecklist({ input }: ProfileChecklistProps) {
 const styles = StyleSheet.create({
   card: {
     padding: spacing.lg,
-    borderRadius: radius.card,
-    backgroundColor: colors.fill,
+    borderRadius: radius.photoCard,
+    backgroundColor: colors.card,
+    gap: spacing.md,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.sm,
   },
   title: {
-    fontSize: type.body,
-    fontWeight: 'bold',
+    flexShrink: 1,
+    fontSize: type.heading,
+    fontWeight: '700',
     color: colors.text,
-    marginBottom: spacing.xs,
+  },
+  count: {
+    fontSize: type.label,
+    color: colors.textMuted,
+  },
+  track: {
+    height: 6,
+    borderRadius: radius.round,
+    backgroundColor: colors.fill,
+    overflow: 'hidden',
+  },
+  fill: {
+    height: '100%',
+    backgroundColor: colors.ink,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
+    gap: spacing.md,
   },
-  checkbox: {
-    width: 18,
-    textAlign: 'center',
-    color: colors.text,
+  check: {
+    width: 22,
+    height: 22,
+    borderRadius: radius.round,
+    borderWidth: borderWidth.hairline,
+    borderColor: colors.textMuted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkDone: {
+    backgroundColor: colors.ink,
+    borderColor: colors.ink,
   },
   label: {
-    fontSize: type.small,
+    fontSize: type.body,
     color: colors.text,
   },
   labelDone: {

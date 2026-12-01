@@ -13,6 +13,12 @@ import { colors, radius, spacing, type } from '@/theme';
 //
 //   <Button label="Save" onPress={handleSave} />
 //   <Button label="Remove" variant="secondary" onPress={handleRemove} />
+//
+// `size="large"` is the reference's button (docs/design/components.md#buttons):
+// 48pt tall with a bigger label, so it clears the 44pt a finger needs. It's
+// opt-in, the same way FilterPill's `surface` is, so every button that already
+// exists keeps its size until the primitives step restyles them all. A link
+// has no box, so it ignores the size.
 
 type ButtonProps = {
   label: string;
@@ -22,6 +28,7 @@ type ButtonProps = {
   // as its text ('start'). Use 'stretch' for a full-width button at the bottom
   // of a form, 'center' to put it in the middle.
   align?: 'start' | 'center' | 'stretch';
+  size?: 'default' | 'large';
   disabled?: boolean;
 };
 
@@ -30,8 +37,10 @@ export function Button({
   onPress,
   variant = 'primary',
   align = 'start',
+  size = 'default',
   disabled = false,
 }: ButtonProps) {
+  const isLarge = size === 'large' && variant !== 'link';
   let boxStyle = styles.primary;
   let textStyle = styles.primaryText;
 
@@ -51,6 +60,7 @@ export function Button({
       style={[
         styles.button,
         boxStyle,
+        isLarge && styles.large,
         align === 'start' && styles.alignStart,
         align === 'center' && styles.alignCenter,
         align === 'stretch' && styles.alignStretch,
@@ -61,7 +71,7 @@ export function Button({
       accessibilityRole="button"
       accessibilityState={{ disabled }}
     >
-      <Text style={[styles.text, textStyle]}>{label}</Text>
+      <Text style={[styles.text, textStyle, isLarge && styles.largeText]}>{label}</Text>
     </Pressable>
   );
 }
@@ -72,6 +82,16 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: 10,
     alignItems: 'center',
+  },
+  large: {
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+  },
+  // The reference's label is 16. theme.ts has no 16 yet, so this is the
+  // nearest size it does have.
+  largeText: {
+    fontSize: type.body,
   },
   alignStart: {
     alignSelf: 'flex-start',

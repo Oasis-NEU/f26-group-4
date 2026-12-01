@@ -1,17 +1,34 @@
-import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { CommentButton } from '@/components/comment-button';
 import { CommentsModal } from '@/components/comments-modal';
-import { Icon } from '@/components/ui';
+import { LikeButton } from '@/components/like-button';
+import { MediaStrip } from '@/components/media-strip';
+import { POST_ACTION_PADDING } from '@/components/post-action';
+import { CornerRating, Icon } from '@/components/ui';
+import { UserChip } from '@/components/user-chip';
 import { useIsLiked, useReview, useToggleLike } from '@/hooks/use-reviews';
-import { colors, radius, spacing, type } from '@/theme';
+import { colors, lineHeight, radius, spacing, type } from '@/theme';
+import { getCountryFlag } from '@/utils/country-flags';
 
 // One post, opened directly -- from a profile's "Places I've been" strip, say
 // -- rather than the place it's about. There's no separate "post" table: a
 // review already is one, so this is just a focused view of a single row from
 // public.reviews, with its own photo, rating, text, likes and comments.
+//
+// It's laid out like a post in the Feed (docs/design/components.md#feed-post),
+// with the Feed's own pieces: a big rounded photo you can swipe, who posted it
+// in the top-left, their rating in the top-right, the place's name across the
+// bottom on a dark fade, then the like and comment buttons and the full text.
+
+// The Feed's photos are a little shorter than they are wide; these match.
+const PHOTO_HEIGHT_RATIO = 0.98;
+
+// How far in from the photo's edges the words and chips sit.
+const PHOTO_INSET = 14;
 
 export default function PostDetailPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -19,7 +36,8 @@ export default function PostDetailPage() {
   const isLiked = useIsLiked(id);
   const toggleLike = useToggleLike();
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
-  const [photoIndex, setPhotoIndex] = useState(0);
+  const { width: screenWidth } = useWindowDimensions();
+  const photoWidth = screenWidth - spacing.page * 2;
 
   const review = reviewQuery.data;
 
@@ -34,16 +52,22 @@ export default function PostDetailPage() {
     }
   }
 
-  const backButton = () => (
-    <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
-      <Icon name="back" size={24} />
-    </Pressable>
-  );
+  // The header takes the page's warm colour, with no line under it, so the
+  // two read as one sheet of paper.
+  const headerOptions = {
+    headerLeft: () => (
+      <Pressable onPress={goBack} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+        <Icon name="back" size={24} />
+      </Pressable>
+    ),
+    headerStyle: { backgroundColor: colors.canvas },
+    headerShadowVisible: false,
+  };
 
   if (reviewQuery.isPending) {
     return (
       <View style={styles.centered}>
-        <Stack.Screen options={{ title: '', headerLeft: backButton }} />
+        <Stack.Screen options={{ ...headerOptions, title: '' }} />
         <ActivityIndicator />
       </View>
     );
@@ -52,14 +76,15 @@ export default function PostDetailPage() {
   if (reviewQuery.isError || !review) {
     return (
       <View style={styles.centered}>
-        <Stack.Screen options={{ title: '', headerLeft: backButton }} />
+        <Stack.Screen options={{ ...headerOptions, title: '' }} />
         <Text style={styles.message}>This post isn&apos;t available.</Text>
       </View>
     );
   }
 
-  const photos = review.media.filter((item) => item.type === 'photo' && item.url.trim());
-  const currentPhoto = photos[Math.min(photoIndex, Math.max(photos.length - 1, 0))];
+  const photos = review.media.filter((item) => item.type === 'photo' && item.url.trim()).map((item) => item.url);
+  const flag = getCountryFlag(review.country);
+  const placeLine = [review.city, review.country].filter(Boolean).join(', ');
 
   function openAuthor() {
     if (review!.authorId) router.push({ pathname: '/user/[id]', params: { id: review!.authorId } });
@@ -71,65 +96,57 @@ export default function PostDetailPage() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ title: 'Post', headerLeft: backButton }} />
+      <Stack.Screen options={{ ...headerOptions, title: 'Post' }} />
 
-      {currentPhoto ? (
-        <View>
-          <Image source={{ uri: currentPhoto.url }} style={styles.photo} contentFit="cover" />
-          {photos.length > 1 && (
-            <View style={styles.dots}>
-              {photos.map((photo, index) => (
-                <Pressable key={photo.url + index} onPress={() => setPhotoIndex(index)} hitSlop={6}>
-                  <View style={[styles.dot, index === photoIndex && styles.dotActive]} />
-                </Pressable>
-              ))}
-            </View>
-          )}
-        </View>
-      ) : (
-        <View style={[styles.photo, styles.photoPlaceholder]} />
-      )}
+      {/* With no photo the card stays grey, and the fade still makes the white
+          words readable on it. */}
+      <View style={[styles.photo, { width: photoWidth, height: photoWidth * PHOTO_HEIGHT_RATIO }]}>
+        {photos.length > 0 && <MediaStrip images={photos} width={photoWidth} heightRatio={PHOTO_HEIGHT_RATIO} />}
 
-      <View style={styles.body}>
-        <Pressable onPress={openAuthor} disabled={!review.authorId} accessibilityRole="link">
-          <Text style={styles.author}>{review.profileName}</Text>
-        </Pressable>
+        <LinearGradient colors={['transparent', colors.scrim]} pointerEvents="none" style={styles.scrim} />
 
-        <Pressable onPress={openPlace} accessibilityRole="link" style={styles.placeRow}>
-          <Text style={styles.placeName}>{review.placeName}</Text>
-          <Text style={styles.placeMeta}>
-            {review.city}, {review.country}
+        <Pressable
+          style={styles.photoText}
+          onPress={openPlace}
+          accessibilityRole="link"
+          accessibilityLabel={`Open ${review.placeName}`}
+        >
+          <Text style={styles.title} numberOfLines={2}>
+            {review.placeName}
           </Text>
+          {!!placeLine && (
+            <Text style={styles.meta} numberOfLines={1}>
+              {flag ? `${flag} ` : ''}
+              {placeLine}
+            </Text>
+          )}
         </Pressable>
 
-        <View style={styles.ratingRow}>
-          <Text style={styles.star}>★</Text>
-          <Text style={styles.ratingText}>{review.rating} / 5</Text>
+        <View style={styles.userChip}>
+          <UserChip name={review.profileName} userId={review.authorId} onPress={openAuthor} />
         </View>
 
-        {!!review.reviewText?.trim() && <Text style={styles.text}>{review.reviewText}</Text>}
-
-        <View style={styles.actionsRow}>
-          <Pressable
-            style={styles.action}
-            accessibilityRole="button"
-            accessibilityLabel={isLiked ? 'Unlike this post' : 'Like this post'}
-            onPress={() => toggleLike.mutate({ reviewId: review.id, like: !isLiked })}
-          >
-            <Icon name="heart" size={20} color={isLiked ? colors.roseText : colors.textMuted} />
-            <Text style={styles.actionText}>{review.likeCount ?? 0}</Text>
-          </Pressable>
-          <Pressable
-            style={styles.action}
-            accessibilityRole="button"
-            accessibilityLabel="View comments"
-            onPress={() => setIsCommentsOpen(true)}
-          >
-            <Icon name="comment" size={20} color={colors.textMuted} />
-            <Text style={styles.actionText}>{review.commentCount ?? 0}</Text>
-          </Pressable>
-        </View>
+        <CornerRating rating={review.rating} position="topRight" size="large" />
       </View>
+
+      <View style={styles.actions}>
+        <LikeButton
+          isLiked={isLiked}
+          count={review.likeCount}
+          onPress={() => toggleLike.mutate({ reviewId: review.id, like: !isLiked })}
+        />
+        <CommentButton count={review.commentCount ?? 0} onPress={() => setIsCommentsOpen(true)} />
+      </View>
+
+      {/* The whole review, not two lines of it -- this is the page for it. */}
+      {!!review.reviewText?.trim() && (
+        <Text style={styles.caption}>
+          <Text style={styles.captionName} onPress={openAuthor}>
+            {review.profileName}
+          </Text>{' '}
+          {review.reviewText}
+        </Text>
+      )}
 
       {isCommentsOpen && <CommentsModal reviewId={review.id} onClose={() => setIsCommentsOpen(false)} />}
     </ScrollView>
@@ -139,9 +156,12 @@ export default function PostDetailPage() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.canvas,
   },
+  // 18pt page margins, the same as the Feed.
   content: {
+    paddingHorizontal: spacing.page,
+    paddingTop: spacing.sm,
     paddingBottom: spacing.xl,
   },
   centered: {
@@ -149,90 +169,64 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: spacing.xl,
+    backgroundColor: colors.canvas,
   },
   message: {
     fontSize: type.body,
     color: colors.textMuted,
   },
+  // Clips the photo and everything on it to the rounded corners.
   photo: {
-    width: '100%',
-    aspectRatio: 1,
+    borderRadius: radius.photoCard,
+    overflow: 'hidden',
     backgroundColor: colors.fill,
   },
-  photoPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  dots: {
+  scrim: {
     position: 'absolute',
-    bottom: spacing.md,
     left: 0,
     right: 0,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.xs,
+    bottom: 0,
+    height: '45%',
   },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: radius.round,
-    backgroundColor: 'rgba(255,255,255,0.5)',
-  },
-  dotActive: {
-    backgroundColor: colors.background,
-  },
-  body: {
-    padding: spacing.lg,
-    gap: spacing.sm,
-  },
-  author: {
-    fontSize: type.heading,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  placeRow: {
+  photoText: {
+    position: 'absolute',
+    left: PHOTO_INSET,
+    right: PHOTO_INSET,
+    bottom: PHOTO_INSET,
     gap: 2,
   },
-  placeName: {
-    fontSize: type.title,
-    fontWeight: 'bold',
-    color: colors.text,
+  title: {
+    fontSize: type.photoTitle,
+    lineHeight: lineHeight.photoTitle,
+    fontWeight: '700',
+    color: colors.textOnDark,
   },
-  placeMeta: {
-    fontSize: type.small,
-    color: colors.textMuted,
-  },
-  ratingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  star: {
-    fontSize: type.body,
-    color: colors.roseText,
-  },
-  ratingText: {
-    fontSize: type.body,
-    fontWeight: '600',
-    color: colors.textMuted,
-  },
-  text: {
-    fontSize: type.body,
-    lineHeight: 22,
-    color: colors.text,
-  },
-  actionsRow: {
-    flexDirection: 'row',
-    gap: spacing.lg,
-    marginTop: spacing.sm,
-  },
-  action: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  actionText: {
+  meta: {
     fontSize: type.label,
-    color: colors.textMuted,
+    color: colors.textOnPhotoMuted,
+  },
+  userChip: {
+    position: 'absolute',
+    top: PHOTO_INSET,
+    left: PHOTO_INSET,
+    // Leaves room for the rating on the other side.
+    maxWidth: '60%',
+  },
+  // Pulled left by the buttons' own padding, so the heart lines up with the
+  // photo's edge, as in the Feed.
+  actions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: spacing.sm,
+    marginLeft: -POST_ACTION_PADDING,
+  },
+  caption: {
+    marginTop: spacing.md,
+    fontSize: type.body,
+    lineHeight: lineHeight.body,
+    color: colors.text,
+  },
+  captionName: {
+    fontWeight: '700',
   },
 });

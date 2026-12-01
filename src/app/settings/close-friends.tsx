@@ -1,13 +1,21 @@
 import { useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
-import { KeyboardSafeView } from '@/components/ui';
+import { LargeTitleHeader } from '@/components/large-title-header';
+import { FilterPill, KeyboardSafeView, SearchField } from '@/components/ui';
 import { useFollowerIds } from '@/hooks/use-follows';
 import { useProfilesByIds } from '@/hooks/use-profiles';
 import { useUserId } from '@/hooks/use-session';
 import { useSettings, useToggleCloseFriend } from '@/hooks/use-settings';
+import { colors, spacing, type } from '@/theme';
 import type { Profile } from '@/types/profile';
+
+// Your followers, each with a pill to put them on your close friends list:
+// white "+ Add" when they're not on it, black "✓ Close friend" when they are
+// (the filter pill's off and on). The title, note and search scroll with the
+// list, as the list's header.
 
 const NO_IDS: string[] = [];
 const NO_PROFILES: Profile[] = [];
@@ -22,6 +30,8 @@ export default function CloseFriendsScreen() {
   const [query, setQuery] = useState('');
 
   const closeFriendIds = settings.data?.closeFriendIds ?? NO_IDS;
+  // Same as Blocked accounts: no "No followers" while the list is still on its way.
+  const isLoading = followerIds.isPending || followers.isPending || followers.isPlaceholderData;
 
   function toggle(friendId: string) {
     toggleCloseFriend.mutate({ friendId, add: !closeFriendIds.includes(friendId) });
@@ -35,38 +45,50 @@ export default function CloseFriendsScreen() {
 
   return (
     <KeyboardSafeView>
-      <View style={styles.screen}>
-        <Text style={styles.note}>Nobody else can see this list, not even the people on it.</Text>
-
-        <TextInput style={styles.search} placeholder="Search your followers" value={query} onChangeText={setQuery} />
-
+      <SafeAreaView edges={['top']} style={styles.screen}>
         <FlatList
           data={visibleFollowers}
           keyExtractor={(follower) => follower.id}
           contentContainerStyle={styles.list}
-          ListEmptyComponent={<Text style={styles.empty}>No followers match &quot;{query}&quot;.</Text>}
+          keyboardShouldPersistTaps="handled"
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <LargeTitleHeader title="Close friends" fallbackHref="/settings" />
+              <Text style={styles.note}>Nobody else can see this list, not even the people on it.</Text>
+              <SearchField value={query} onChangeText={setQuery} placeholder="Search your followers" />
+            </View>
+          }
+          ListEmptyComponent={
+            isLoading ? undefined : (
+              <Text style={styles.empty}>
+                {query.trim() ? `No followers match "${query.trim()}".` : 'No followers yet.'}
+              </Text>
+            )
+          }
           renderItem={({ item }) => {
             const isCloseFriend = closeFriendIds.includes(item.id);
             return (
               <View style={styles.row}>
                 <Avatar name={item.name} username={item.username} uri={item.profilePicture} userId={item.id} avatarHue={item.avatarHue} size={44} />
                 <View style={styles.rowText}>
-                  <Text style={styles.name}>{item.name}</Text>
-                  <Text style={styles.username}>@{item.username}</Text>
-                </View>
-                <Pressable
-                  style={[styles.toggleButton, isCloseFriend && styles.toggleButtonActive]}
-                  onPress={() => toggle(item.id)}
-                >
-                  <Text style={[styles.toggleText, isCloseFriend && styles.toggleTextActive]}>
-                    {isCloseFriend ? '✓ Close friend' : '+ Add'}
+                  <Text style={styles.name} numberOfLines={1}>
+                    {item.name}
                   </Text>
-                </Pressable>
+                  <Text style={styles.username} numberOfLines={1}>
+                    @{item.username}
+                  </Text>
+                </View>
+                <FilterPill
+                  label={isCloseFriend ? '✓ Close friend' : '+ Add'}
+                  surface
+                  selected={isCloseFriend}
+                  onPress={() => toggle(item.id)}
+                />
               </View>
             );
           }}
         />
-      </View>
+      </SafeAreaView>
     </KeyboardSafeView>
   );
 }
@@ -74,66 +96,43 @@ export default function CloseFriendsScreen() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#fff',
-  },
-  note: {
-    fontSize: 12,
-    color: '#888',
-    paddingHorizontal: 16,
-    paddingTop: 12,
-  },
-  search: {
-    margin: 16,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
+    backgroundColor: colors.canvas,
   },
   list: {
-    paddingHorizontal: 16,
-    paddingBottom: 24,
+    paddingHorizontal: spacing.page,
+    paddingBottom: spacing.section,
+  },
+  header: {
+    gap: spacing.md,
+    marginBottom: spacing.sm,
+  },
+  note: {
+    fontSize: type.label,
+    color: colors.textMuted,
   },
   empty: {
-    color: 'gray',
+    fontSize: type.body,
+    color: colors.textMuted,
     textAlign: 'center',
-    paddingVertical: 24,
+    paddingVertical: spacing.xl,
   },
+  // No lines between people: 12pt above and below each row keeps them apart.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
   },
   rowText: {
     flex: 1,
   },
   name: {
-    fontWeight: '600',
+    fontSize: type.body,
+    fontWeight: '700',
+    color: colors.text,
   },
   username: {
-    color: 'gray',
-    fontSize: 13,
-  },
-  toggleButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#ccc',
-  },
-  toggleButtonActive: {
-    backgroundColor: '#2A9D8F',
-    borderColor: '#2A9D8F',
-  },
-  toggleText: {
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  toggleTextActive: {
-    color: '#fff',
+    fontSize: type.label,
+    color: colors.textMuted,
   },
 });

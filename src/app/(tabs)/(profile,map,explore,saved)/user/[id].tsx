@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Pressable, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
@@ -15,8 +15,8 @@ import { ProfileInterests } from '@/components/profile-interests';
 import { ProfilePosts, type ProfilePostSummary } from '@/components/profile-posts';
 import { ProfileSkeleton } from '@/components/profile-skeleton';
 import { ProfileStats } from '@/components/profile-stats';
-import { SectionHeading } from '@/components/ui';
-import { colors, radius, spacing, type } from '@/theme';
+import { FilterPill, IconButton, SectionHeading } from '@/components/ui';
+import { colors, lineHeight, radius, spacing, type } from '@/theme';
 import { useBlockUser } from '@/hooks/use-settings';
 import { useProfileCity } from '@/hooks/use-cities';
 import { useCollectionsForProfile } from '@/hooks/use-collections';
@@ -34,6 +34,14 @@ import { getCountryFlag } from '@/utils/country-flags';
 // follow-requests inbox, etc.) -- see FriendSuggestion and FollowRequestsSheet.
 
 type ProfileTab = 'collections' | 'map' | 'badges';
+
+// The switch between the bottom three views, drawn as filter pills: white with
+// a hairline when off, black when on (docs/design/components.md#filter-pills).
+const PROFILE_TABS: { tab: ProfileTab; label: string }[] = [
+  { tab: 'collections', label: 'Collections' },
+  { tab: 'map', label: 'Map' },
+  { tab: 'badges', label: 'Badges' },
+];
 
 const NO_IDS: string[] = [];
 
@@ -87,9 +95,7 @@ export default function UserProfilePage() {
   if (profileQuery.isError || (profileQuery.isSuccess && !profile)) {
     return (
       <SafeAreaView style={styles.container} edges={['top']}>
-        <Pressable onPress={backToProfile} hitSlop={8}>
-          <Text style={styles.backLink}>‹ Back</Text>
-        </Pressable>
+        <IconButton name="back" variant="surface" accessibilityLabel="Back" onPress={backToProfile} />
         <Text style={styles.message}>This profile isn&apos;t available.</Text>
       </SafeAreaView>
     );
@@ -142,10 +148,6 @@ export default function UserProfilePage() {
     }
   }
 
-  function sharePress() {
-    Share.share({ message: `Check out @${profile!.username} on Oasis` });
-  }
-
   function confirmBlock() {
     setIsBlockOpen(false);
     blockUser.mutate(profile!.id);
@@ -153,7 +155,9 @@ export default function UserProfilePage() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    // No SafeAreaView here: the cover runs up under the status bar and keeps
+    // its own buttons clear of it (ProfileCover's `underStatusBar`).
+    <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <ProfileCover
           coverMode={profile.coverMode}
@@ -162,6 +166,7 @@ export default function UserProfilePage() {
           dreamTrip={dreamTripName}
           dreamTripCityId={profile.dreamTripCityId}
           isOwnProfile={false}
+          underStatusBar
           avatar={
             <Avatar
               name={profile.name}
@@ -177,88 +182,88 @@ export default function UserProfilePage() {
         />
 
         <View style={[styles.content, showsCover && styles.contentWithCover]}>
-          <ProfileHeader
-            profile={profile}
-            homeCity={homeCity}
-            dreamTrip={dreamTripQuery.data ? `${dreamTripQuery.data.name}, ${dreamTripQuery.data.country}` : undefined}
-            visibleStatus={visibleStatus}
-            isOwnProfile={false}
-            followState={followState}
-            onFollowPress={toggleFollow}
-            onSharePress={sharePress}
-            notifyBell={
-              <NotifyBell
-                name={profile.name}
-                notifyPosts={followStatusQuery.data?.notifyPosts ?? false}
-                notifyStatus={followStatusQuery.data?.notifyStatus ?? false}
-                canSeeStatusUpdates={!!visibleStatus}
-                onChange={(prefs) => setNotifyPrefs.mutate({ userId: profile.id, ...prefs })}
-              />
-            }
-          />
+          {/* Who this is: name, where they are, Follow, the numbers, the bio
+              and interests. Closer together than the sections below, so it
+              reads as one block. */}
+          <View style={styles.intro}>
+            <ProfileHeader
+              profile={profile}
+              homeCity={homeCity}
+              dreamTrip={dreamTripQuery.data ? `${dreamTripQuery.data.name}, ${dreamTripQuery.data.country}` : undefined}
+              visibleStatus={visibleStatus}
+              isOwnProfile={false}
+              followState={followState}
+              onFollowPress={toggleFollow}
+              notifyBell={
+                <NotifyBell
+                  name={profile.name}
+                  notifyPosts={followStatusQuery.data?.notifyPosts ?? false}
+                  notifyStatus={followStatusQuery.data?.notifyStatus ?? false}
+                  canSeeStatusUpdates={!!visibleStatus}
+                  onChange={(prefs) => setNotifyPrefs.mutate({ userId: profile.id, ...prefs })}
+                />
+              }
+            />
 
-          <ProfileStats
-            placesCount={reviews.length}
-            followersCount={followerCount}
-            followingCount={followingCount}
-            onPressFollowers={() => router.push({ pathname: '/connections/[id]', params: { id: profile.id, tab: 'followers' } })}
-            onPressFollowing={() => router.push({ pathname: '/connections/[id]', params: { id: profile.id, tab: 'following' } })}
-          />
+            <ProfileStats
+              placesCount={reviews.length}
+              followersCount={followerCount}
+              followingCount={followingCount}
+              onPressFollowers={() => router.push({ pathname: '/connections/[id]', params: { id: profile.id, tab: 'followers' } })}
+              onPressFollowing={() => router.push({ pathname: '/connections/[id]', params: { id: profile.id, tab: 'following' } })}
+            />
 
-          {profile.bio && <Text style={styles.bio}>{profile.bio}</Text>}
-          <ProfileInterests interests={interestNames} />
+            {!!profile.bio && <Text style={styles.bio}>{profile.bio}</Text>}
+            <ProfileInterests interests={interestNames} />
+          </View>
 
           <View style={styles.section}>
             <SectionHeading>Places they&apos;ve been</SectionHeading>
             {postSummaries.length > 0 ? (
-              <ProfilePosts posts={postSummaries} variant="horizontal" onPostPress={openPost} />
+              <View style={styles.bleed}>
+                <ProfilePosts posts={postSummaries} variant="horizontal" onPostPress={openPost} />
+              </View>
             ) : (
               <Text style={styles.message}>No reviews yet.</Text>
             )}
           </View>
 
-          <View style={styles.tabBar}>
-            {(['collections', 'map', 'badges'] as const).map((tab) => (
-              <Pressable
-                key={tab}
-                onPress={() => setActiveTab(tab)}
-                style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}
-              >
-                <Text style={[styles.tabLabel, activeTab === tab && styles.tabLabelActive]}>
-                  {tab === 'collections' ? 'Collections' : tab === 'map' ? 'Map' : 'Badges'}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-
-          {activeTab === 'collections' &&
-            (collections.length > 0 ? (
-              <View style={styles.collectionsList}>
-                {collections.map((collection, index) => (
-                  <CollectionCard
-                    key={collection.id}
-                    collection={collection}
-                    index={index}
-                    compact={collections.length > 4}
-                    onPress={() => router.push({ pathname: '/collection/[id]', params: { id: collection.id } })}
-                  />
-                ))}
-              </View>
-            ) : (
-              <Text style={styles.message}>No collections yet.</Text>
-            ))}
-
-          {activeTab === 'map' && (
-            <View style={styles.mapTab}>
-              {places.length > 0 ? (
-                <PlacesMap places={places} camera={WORLD_CAMERA} onSelectPlace={() => {}} onViewDetails={openPlace} />
-              ) : (
-                <Text style={styles.message}>No places on the map yet.</Text>
-              )}
+          <View style={styles.tabSection}>
+            <View style={styles.tabPills}>
+              {PROFILE_TABS.map(({ tab, label }) => (
+                <FilterPill key={tab} label={label} surface selected={activeTab === tab} onPress={() => setActiveTab(tab)} />
+              ))}
             </View>
-          )}
 
-          {activeTab === 'badges' && <ProfileBadges reviews={reviews} goals={profile.goals} profileId={profile.id} isOwnProfile={false} />}
+            {activeTab === 'collections' &&
+              (collections.length > 0 ? (
+                <View style={styles.collectionsList}>
+                  {collections.map((collection, index) => (
+                    <CollectionCard
+                      key={collection.id}
+                      collection={collection}
+                      index={index}
+                      compact={collections.length > 4}
+                      onPress={() => router.push({ pathname: '/collection/[id]', params: { id: collection.id } })}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <Text style={styles.message}>No collections yet.</Text>
+              ))}
+
+            {activeTab === 'map' && (
+              <View style={styles.mapTab}>
+                {places.length > 0 ? (
+                  <PlacesMap places={places} camera={WORLD_CAMERA} onSelectPlace={() => {}} onViewDetails={openPlace} />
+                ) : (
+                  <Text style={styles.message}>No places on the map yet.</Text>
+                )}
+              </View>
+            )}
+
+            {activeTab === 'badges' && <ProfileBadges reviews={reviews} goals={profile.goals} profileId={profile.id} isOwnProfile={false} />}
+          </View>
         </View>
       </ScrollView>
 
@@ -271,29 +276,38 @@ export default function UserProfilePage() {
         onConfirm={confirmBlock}
         onCancel={() => setIsBlockOpen(false)}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // The warm canvas behind the page (docs/design/README.md, rule 1).
   screen: {
     flex: 1,
+    backgroundColor: colors.canvas,
   },
   scrollContent: {
     paddingBottom: spacing.xl,
   },
   container: {
-    padding: spacing.xl,
+    flex: 1,
+    padding: spacing.page,
     gap: spacing.lg,
+    backgroundColor: colors.canvas,
   },
+  // 18pt page margins, 24pt between sections (docs/design/README.md, rule 10).
+  // The name starts 12pt under the avatar.
   content: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.page,
     paddingBottom: spacing.xl,
-    paddingTop: spacing.xl,
-    gap: spacing.lg,
+    paddingTop: spacing.md,
+    gap: spacing.xl,
   },
   contentWithCover: {
-    paddingTop: spacing.xl + AVATAR_OVERLAP,
+    paddingTop: spacing.md + AVATAR_OVERLAP,
+  },
+  intro: {
+    gap: spacing.lg,
   },
   // 12pt from the heading down to its content (docs/design/components.md#section-heading).
   section: {
@@ -301,6 +315,7 @@ const styles = StyleSheet.create({
   },
   bio: {
     fontSize: type.body,
+    lineHeight: lineHeight.body,
     color: colors.text,
     textAlign: 'center',
   },
@@ -308,39 +323,27 @@ const styles = StyleSheet.create({
     fontSize: type.body,
     color: colors.textMuted,
   },
-  backLink: {
-    fontSize: type.body,
-    color: colors.link,
+  // Pulls the posts strip out past the page margins so it scrolls off the
+  // edge of the screen; the strip's own padding puts its first tile back on
+  // the margin.
+  bleed: {
+    marginHorizontal: -spacing.page,
   },
-  tabBar: {
+  tabSection: {
+    gap: spacing.lg,
+  },
+  tabPills: {
     flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
-  tabButton: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabButtonActive: {
-    borderBottomColor: colors.ink,
-  },
-  tabLabel: {
-    fontSize: type.label,
-    color: colors.textMuted,
-    fontWeight: '600',
-  },
-  tabLabelActive: {
-    color: colors.text,
-  },
+  // Cards stack 12pt apart.
   collectionsList: {
     gap: spacing.md,
   },
   mapTab: {
     height: 360,
-    borderRadius: radius.card,
+    borderRadius: radius.photoCard,
     overflow: 'hidden',
   },
 });

@@ -1,10 +1,15 @@
 import { useState } from 'react';
-import { Modal, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
-// The 🔔/🔕 next to the Following button on someone else's profile, once you
-// follow them. Opens a sheet with two switches for notifications about that
-// one person. Unrelated to Settings › Notifications, which covers everything
-// else.
+import { EditPanelSheet } from '@/components/edit-panel-sheet';
+import { SettingsGroup, SettingsRow } from '@/components/settings-row';
+import { IconButton, Switch } from '@/components/ui';
+import { colors, spacing, type } from '@/theme';
+
+// The bell after the Following and Share profile buttons on someone else's
+// profile, once you follow them -- a white line-icon circle, crossed out while
+// it's off. Opens a sheet with two switches for notifications about that one
+// person. Unrelated to Settings › Notifications, which covers everything else.
 
 type NotifyBellProps = {
   name: string; // the person being followed, e.g. "Kenji"
@@ -23,81 +28,50 @@ export function NotifyBell({ name, notifyPosts, notifyStatus, canSeeStatusUpdate
 
   return (
     <>
-      <Pressable onPress={() => setSheetOpen(true)} style={styles.bellButton}>
-        <Text style={styles.bellIcon}>{isOn ? '🔔' : '🔕'}</Text>
-      </Pressable>
+      <IconButton
+        name={isOn ? 'bell' : 'bell-off'}
+        // The 40pt white circle, the nearest in size to the buttons beside it.
+        variant="surface"
+        accessibilityLabel={`Notifications about ${name}, ${isOn ? 'on' : 'off'}`}
+        onPress={() => setSheetOpen(true)}
+      />
 
-      <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={() => setSheetOpen(false)}>
-        <Pressable style={styles.backdrop} onPress={() => setSheetOpen(false)} />
-        <View style={styles.sheet}>
-          <Text style={styles.title}>Notify me when {name}…</Text>
-
-          <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>Posts a new place</Text>
-            <Switch
-              value={notifyPosts}
-              onValueChange={(value) => onChange({ notifyPosts: value, notifyStatus })}
-            />
-          </View>
-
-          {canSeeStatusUpdates && (
-            <View style={styles.switchRow}>
-              <Text style={styles.switchLabel}>Updates their status</Text>
+      <EditPanelSheet visible={sheetOpen} title={`Notify me when ${name}…`} onClose={() => setSheetOpen(false)}>
+        <SettingsGroup>
+          <SettingsRow
+            title="Posts a new place"
+            right={
               <Switch
-                value={notifyStatus}
-                onValueChange={(value) => onChange({ notifyPosts, notifyStatus: value })}
+                value={notifyPosts}
+                accessibilityLabel="Posts a new place"
+                onValueChange={(value) => onChange({ notifyPosts: value, notifyStatus })}
               />
-            </View>
+            }
+          />
+          {canSeeStatusUpdates && (
+            <SettingsRow
+              title="Updates their status"
+              right={
+                <Switch
+                  value={notifyStatus}
+                  accessibilityLabel="Updates their status"
+                  onValueChange={(value) => onChange({ notifyPosts, notifyStatus: value })}
+                />
+              }
+            />
           )}
+        </SettingsGroup>
 
-          <Text style={styles.note}>{name} isn&apos;t told you turned this on.</Text>
-        </View>
-      </Modal>
+        <Text style={styles.note}>{name} isn&apos;t told you turned this on.</Text>
+      </EditPanelSheet>
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  bellButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderColor: '#ccc',
-  },
-  bellIcon: {
-    fontSize: 16,
-  },
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-  },
-  sheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: 20,
-    gap: 4,
-  },
-  title: {
-    fontSize: 17,
-    fontWeight: 'bold',
-    marginBottom: 12,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 10,
-  },
-  switchLabel: {
-    fontSize: 15,
-  },
   note: {
-    marginTop: 12,
-    fontSize: 12,
-    color: '#999',
+    marginTop: spacing.md,
+    fontSize: type.small,
+    color: colors.textMuted,
   },
 });

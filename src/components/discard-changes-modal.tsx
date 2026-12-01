@@ -1,6 +1,13 @@
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
-// Confirms leaving a form with unsaved changes.
+import { Button } from '@/components/ui';
+import { colors, letterSpacing, lineHeight, radius, spacing, type } from '@/theme';
+
+// Confirms leaving a form with unsaved changes. Used by Edit profile and Upload.
+//
+// The card is the warm canvas with 22pt corners and the shared 48pt buttons.
+// The design system has no red button (colour means identity, not danger), so
+// Discard is the black main button and the title says what it does.
 
 type DiscardChangesModalProps = {
   visible: boolean;
@@ -12,64 +19,52 @@ type DiscardChangesModalProps = {
 export function DiscardChangesModal({ visible, title = 'Discard changes?', onDiscard, onKeepEditing }: DiscardChangesModalProps) {
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onKeepEditing}>
-      <Pressable style={styles.backdrop} onPress={onKeepEditing} />
+      <Pressable style={styles.backdrop} onPress={onKeepEditing} accessibilityRole="button" accessibilityLabel="Keep editing" />
       <View style={styles.card}>
-        <Text style={styles.title}>{title}</Text>
+        <Text accessibilityRole="header" style={styles.title}>
+          {title}
+        </Text>
         <Text style={styles.message}>If you leave now, your edits won&apos;t be saved.</Text>
-        <Pressable style={styles.discardButton} onPress={onDiscard}>
-          <Text style={styles.discardText}>Discard</Text>
-        </Pressable>
-        <Pressable style={styles.keepButton} onPress={onKeepEditing}>
-          <Text style={styles.keepText}>Keep editing</Text>
-        </Pressable>
+        <View style={styles.buttons}>
+          <Button label="Discard" size="large" align="stretch" onPress={onDiscard} />
+          <Button label="Keep editing" variant="secondary" size="large" align="stretch" onPress={onKeepEditing} />
+        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
+  // No token for the dimmed backdrop yet (docs/design doesn't draw one).
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(0, 0, 0, 0.4)',
   },
   card: {
     position: 'absolute',
-    left: 32,
-    right: 32,
+    left: spacing.xl,
+    right: spacing.xl,
     top: '35%',
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 20,
-    gap: 4,
+    backgroundColor: colors.canvas,
+    borderRadius: radius.photoCard,
+    padding: spacing.xl,
   },
   title: {
-    fontSize: 17,
-    fontWeight: 'bold',
+    fontSize: type.title,
+    fontWeight: '800',
+    letterSpacing: letterSpacing.title,
+    color: colors.text,
     textAlign: 'center',
   },
   message: {
-    fontSize: 14,
-    color: '#666',
+    marginTop: spacing.sm,
+    fontSize: type.body,
+    lineHeight: lineHeight.body,
+    color: colors.textMuted,
     textAlign: 'center',
-    marginBottom: 12,
   },
-  discardButton: {
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: '#e53e3e',
-    alignItems: 'center',
-  },
-  discardText: {
-    color: '#fff',
-    fontWeight: '600',
-  },
-  keepButton: {
-    paddingVertical: 12,
-    borderRadius: 10,
-    alignItems: 'center',
-    marginTop: 8,
-  },
-  keepText: {
-    fontWeight: '600',
+  buttons: {
+    marginTop: spacing.lg,
+    gap: spacing.sm,
   },
 });
