@@ -165,24 +165,28 @@ function EditProfileForm({ profile }: { profile: Profile }) {
   };
   const hasChanges = JSON.stringify(profile) !== JSON.stringify(draft);
   const canSave = hasChanges && isDraftValid(draft) && !isSaving;
-  const showsCover = hasVisibleCover(draft.coverMode, draft.coverImage, statusForPreview(status), dreamTripCity?.name);
+  const showsCover = hasVisibleCover(
+    draft.coverMode,
+    draft.coverImage,
+    statusForPreview(status),
+    dreamTripCity?.name,
+    draft.coverIsDreamTrip,
+  );
 
   function updateDraft(changes: Partial<Profile>) {
     setDraft((current) => ({ ...current, ...changes }));
   }
 
-  // If the cover is already a dream trip photo, changing the dream trip
-  // city makes it stale (it's now a photo of the wrong place) -- this takes
-  // you straight to the cover picker to choose a fresh one, rather than
-  // silently swapping a photo you deliberately picked. Auto mode doesn't
-  // need this: ProfileCover resolves a real photo for whichever city it's
-  // showing on its own, every time, without ever leaving "auto".
+  // If the banner is a dream trip photo, a new dream trip city makes it a
+  // photo of the wrong place. Forgetting the photo that was picked moves the
+  // banner straight onto the new city's main photo (ProfileCover shows that
+  // whenever a dream trip banner has none picked), and the pencil on the
+  // banner swaps it for one of the city's other two. Auto mode doesn't need
+  // this: it re-resolves its city's photo by itself, without leaving "auto".
   function handleDreamTripSelect(city: ProfileCity) {
-    const hadDreamTripCover = draft.coverIsDreamTrip;
-    updateDraft({ dreamTripCityId: city.id });
-    if (hadDreamTripCover) {
-      setOpenPanel('cover');
-    }
+    updateDraft(
+      draft.coverIsDreamTrip ? { dreamTripCityId: city.id, coverImage: undefined } : { dreamTripCityId: city.id },
+    );
   }
 
   function handleCancel() {
@@ -235,6 +239,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
           <ProfileCover
             coverMode={draft.coverMode}
             coverImage={draft.coverImage}
+            coverIsDreamTrip={draft.coverIsDreamTrip}
             visibleStatus={statusForPreview(status)}
             dreamTrip={dreamTripCity?.name}
             dreamTripCityId={draft.dreamTripCityId}

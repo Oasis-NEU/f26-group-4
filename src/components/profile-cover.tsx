@@ -9,16 +9,23 @@ import { useCityIdByName, useDestinationPhotos } from '@/hooks/use-cities';
 import { colors, radius, spacing, TOP_BUFFER, type } from '@/theme';
 
 // The banner at the top of a profile. Three states, from `coverMode`:
-// - 'custom': the photo the user picked (coverImage).
+// - 'custom': the photo the user picked (coverImage) -- either their own
+//   upload, or one of their dream trip city's photos (`coverIsDreamTrip`).
+//   A dream trip banner with no photo of ours to show (none picked since the
+//   dream trip last changed, or an old Pixabay link from before the city
+//   photos were saved, which stopped working after a day) shows the dream
+//   trip city's main photo instead.
 // - 'auto': which city to feature (traveling/planning city, or -- if home, or
-//   the viewer can't see their city -- their dream trip), shown as a real
-//   Pixabay photo when one can be found for it, a colored placeholder
-//   otherwise. Unlike a 'custom' dream trip pick, this never becomes a
-//   stored photo -- it re-resolves every time the featured city changes, so
-//   it keeps tracking wherever the person actually is (docs/data-layer.md,
-//   "Dream trip cover").
+//   the viewer can't see their city -- their dream trip), shown as one of that
+//   city's photos when it has some, a coloured placeholder otherwise. This
+//   never becomes a stored photo -- it re-resolves every time the featured
+//   city changes, so it keeps tracking wherever the person actually is.
 // - 'none', or 'auto' with no city to show either way: no band at all. The
 //   avatar sits at the top of the plain page instead of overlapping anything.
+//
+// A city's photos are our own copies of three Pixabay photos, saved the
+// first time anyone needed that city, so they never change or expire (the
+// destination-photo Edge Function; docs/data-layer.md, "Dream trip cover").
 //
 // `visibleStatus` must already be trimmed for the viewer (see getVisibleStatus
 // in src/services/users.ts) -- this component never decides privacy, it only
@@ -63,9 +70,10 @@ type VisibleStatusForCover = {
 type ProfileCoverProps = {
   coverMode: 'auto' | 'custom' | 'none';
   coverImage?: string; // only used when coverMode is 'custom'
+  coverIsDreamTrip?: boolean; // a 'custom' cover that's one of the dream trip city's photos
   visibleStatus: VisibleStatusForCover | null; // null when status is hidden from this viewer entirely
   dreamTrip?: string; // fallback city when home, or when the city isn't visible
-  dreamTripCityId?: string; // for the 'auto' photo -- the status city has no id of its own, so it's looked up instead
+  dreamTripCityId?: string; // for the city's photos -- the status city has no id of its own, so it's looked up instead
   avatar?: ReactNode; // rendered overlapping the cover's bottom edge, centered (or inline, when there's no cover)
   isOwnProfile: boolean;
   underStatusBar?: boolean; // the cover is the top of the screen -- see the note at the top
@@ -96,23 +104,33 @@ function coverCity(visibleStatus: VisibleStatusForCover | null, dreamTrip?: stri
   return dreamTrip ?? null;
 }
 
+// Pixabay's own photo links, which only work for 24 hours. Dream trip banners
+// were saved as these before the city photos were copied into our storage.
+function isPixabayLink(url: string): boolean {
+  return /^https?:\/\/([a-z0-9-]+\.)*pixabay\.com\//i.test(url);
+}
+
 // Whether this profile actually shows a cover band at all. 'auto' can still
 // end up with nothing to show (home, with no dream trip, or a hidden status),
-// in which case it falls back to the same no-cover layout as 'none'.
+// in which case it falls back to the same no-cover layout as 'none'. A dream
+// trip banner always has something while there's a dream trip: the photo
+// picked, or the city's main photo.
 export function hasVisibleCover(
   coverMode: 'auto' | 'custom' | 'none',
   coverImage: string | undefined,
   visibleStatus: VisibleStatusForCover | null,
   dreamTrip: string | undefined,
+  coverIsDreamTrip = false,
 ): boolean {
   if (coverMode === 'none') return false;
-  if (coverMode === 'custom') return !!coverImage;
+  if (coverMode === 'custom') return !!coverImage || (coverIsDreamTrip && !!dreamTrip);
   return coverCity(visibleStatus, dreamTrip) !== null;
 }
 
 export function ProfileCover({
   coverMode,
   coverImage,
+  coverIsDreamTrip = false,
   visibleStatus,
   dreamTrip,
   dreamTripCityId,
@@ -126,27 +144,43 @@ export function ProfileCover({
   onMenuPress,
 }: ProfileCoverProps) {
   const city = coverCity(visibleStatus, dreamTrip);
-  const showsCover = hasVisibleCover(coverMode, coverImage, visibleStatus, dreamTrip);
+  const showsCover = hasVisibleCover(coverMode, coverImage, visibleStatus, dreamTrip, coverIsDreamTrip);
   const insets = useSafeAreaInsets();
   const topInset = underStatusBar ? insets.top : 0;
   const buttonVariant = showsCover ? 'overlay' : 'surface';
+
+  // A dream trip banner with no photo of ours to show -- see the note at the
+  // top -- shows the dream trip city's main photo.
+  const showsDreamTripMainPhoto =
+    coverMode === 'custom' && coverIsDreamTrip && (!coverImage || isPixabayLink(coverImage));
 
   // The status city never carries its own id (TravelStatus only ever has a
   // name), so it's looked up here; the dream trip city's id is just passed
   // straight through. Either way, this re-resolves whenever the featured
   // city changes -- it's never saved, so Auto mode keeps tracking it.
   const isShowingStatusCity = !!(visibleStatus && visibleStatus.kind !== 'home' && visibleStatus.city);
+  const looksUpStatusCity = coverMode === 'auto' && isShowingStatusCity;
   const statusCityId = useCityIdByName(
-    isShowingStatusCity ? visibleStatus?.city : undefined,
-    isShowingStatusCity ? visibleStatus?.country : undefined,
+    looksUpStatusCity ? visibleStatus?.city : undefined,
+    looksUpStatusCity ? visibleStatus?.country : undefined,
   ).data;
-  const autoPhotoCityId =
-    coverMode === 'auto' ? (isShowingStatusCity ? (statusCityId ?? undefined) : dreamTripCityId) : undefined;
-  const autoPhotos = useDestinationPhotos(autoPhotoCityId, true);
-  const autoPhoto = useMemo(() => {
-    const list = autoPhotos.data;
-    return list && list.length > 0 ? pickPhoto(list, autoPhotoCityId ?? '') : undefined;
-  }, [autoPhotos.data, autoPhotoCityId]);
+  const photoCityId =
+    coverMode === 'auto'
+      ? isShowingStatusCity
+        ? (statusCityId ?? undefined)
+        : dreamTripCityId
+      : showsDreamTripMainPhoto
+        ? dreamTripCityId
+        : undefined;
+  const cityPhotos = useDestinationPhotos(photoCityId, true);
+  const cityPhoto = useMemo(() => {
+    const list = cityPhotos.data;
+    if (!list || list.length === 0) return undefined;
+    // Auto spreads cities across their three photos. A dream trip banner
+    // takes the main one, the one Edit profile marks as picked.
+    return coverMode === 'auto' ? pickPhoto(list, photoCityId ?? '') : list[0];
+  }, [cityPhotos.data, photoCityId, coverMode]);
+  const placeholderCity = showsDreamTripMainPhoto ? dreamTrip : city;
 
   const topBar = (
     <View style={[styles.topBar, { paddingTop: topInset + TOP_BUFFER }, !showsCover && styles.topBarNoCover]}>
@@ -197,14 +231,14 @@ export function ProfileCover({
 
   return (
     <View style={[styles.container, { height: COVER_HEIGHT + topInset }]}>
-      {coverMode === 'custom' && coverImage ? (
+      {coverMode === 'custom' && coverImage && !showsDreamTripMainPhoto ? (
         <Image source={{ uri: coverImage }} style={styles.image} />
-      ) : coverMode === 'auto' && autoPhoto ? (
-        <Image source={{ uri: autoPhoto }} style={styles.image} />
+      ) : cityPhoto ? (
+        <Image source={{ uri: cityPhoto }} style={styles.image} />
       ) : (
         // The city's name sits in the band's visible part, below the status bar.
         <View style={[styles.placeholder, { paddingTop: topInset }]}>
-          {city && <Text style={styles.placeholderText}>{city}</Text>}
+          {!!placeholderCity && <Text style={styles.placeholderText}>{placeholderCity}</Text>}
         </View>
       )}
 

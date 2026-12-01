@@ -10,9 +10,10 @@ import { borderWidth, colors, radius, spacing, type } from '@/theme';
 
 // Cover photo panel: Auto (default), Dream trip, My own, or No cover. "My
 // own" uploads through expo-image-picker, same approach as
-// upload-media-picker.tsx. "Dream trip" fetches a few real photos of your
-// dream trip city from Pixabay (the destination-photo Edge Function) and
-// lets you pick one -- which becomes a 'custom' cover, same as "My own".
+// upload-media-picker.tsx. "Dream trip" shows your dream trip city's three
+// photos (our own saved copies, via the destination-photo Edge Function, so
+// they never expire) and lets you pick one -- which becomes a 'custom' cover,
+// same as "My own". The one your banner is using is outlined in black.
 // Both save as the exact same cover_mode, so `coverIsDreamTrip` (a real
 // column, Profile.coverIsDreamTrip) is the only way to know which option to
 // light up, and the only way edit-profile.tsx knows to send you back here
@@ -108,6 +109,15 @@ export function EditCoverPanel({
     return false;
   }
 
+  // Which of the city's photos the banner is using: the one picked, or the
+  // main (first) one when none of these is picked -- just after the dream
+  // trip changed, say, which is what ProfileCover shows then too.
+  function isCurrentPhoto(url: string, index: number): boolean {
+    if (coverMode !== 'custom' || !coverIsDreamTrip) return false;
+    if (coverImage && photos.data?.includes(coverImage)) return coverImage === url;
+    return index === 0;
+  }
+
   return (
     <EditPanelSheet visible={visible} title="Cover photo" onClose={onClose}>
       {OPTIONS.map((option) => {
@@ -141,16 +151,20 @@ export function EditCoverPanel({
                   </Text>
                 ) : (
                   <View style={styles.photoRow}>
-                    {photos.data?.map((url) => (
-                      <Pressable
-                        key={url}
-                        onPress={() => pickDreamTripPhoto(url)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Use this photo${dreamTripCityName ? ` of ${dreamTripCityName}` : ''}`}
-                      >
-                        <Image source={{ uri: url }} style={styles.photoOption} />
-                      </Pressable>
-                    ))}
+                    {photos.data?.map((url, index) => {
+                      const isCurrent = isCurrentPhoto(url, index);
+                      return (
+                        <Pressable
+                          key={url}
+                          onPress={() => pickDreamTripPhoto(url)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Use this photo${dreamTripCityName ? ` of ${dreamTripCityName}` : ''}`}
+                          accessibilityState={{ selected: isCurrent }}
+                        >
+                          <Image source={{ uri: url }} style={[styles.photoOption, isCurrent && styles.photoOptionCurrent]} />
+                        </Pressable>
+                      );
+                    })}
                   </View>
                 )}
               </View>
@@ -222,6 +236,11 @@ const styles = StyleSheet.create({
     width: 90,
     height: 60,
     borderRadius: radius.image,
+  },
+  // Black is "on" in this design, so the photo in use gets a black outline.
+  photoOptionCurrent: {
+    borderWidth: 3,
+    borderColor: colors.ink,
   },
   previewRow: {
     marginTop: spacing.sm,

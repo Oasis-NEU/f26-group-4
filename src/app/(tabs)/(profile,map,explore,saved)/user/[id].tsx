@@ -117,7 +117,7 @@ export default function UserProfilePage() {
   const places = placesQuery.data ?? [];
   const followState = followStatusQuery.data?.state ?? 'none';
 
-  const showsCover = hasVisibleCover(profile.coverMode, profile.coverImage, visibleStatus, dreamTripName);
+  const showsCover = hasVisibleCover(profile.coverMode, profile.coverImage, visibleStatus, dreamTripName, profile.coverIsDreamTrip);
 
   const postSummaries: ProfilePostSummary[] = reviews.map((review) => ({
     id: review.id,
@@ -162,6 +162,7 @@ export default function UserProfilePage() {
         <ProfileCover
           coverMode={profile.coverMode}
           coverImage={profile.coverImage}
+          coverIsDreamTrip={profile.coverIsDreamTrip}
           visibleStatus={visibleStatus}
           dreamTrip={dreamTripName}
           dreamTripCityId={profile.dreamTripCityId}
