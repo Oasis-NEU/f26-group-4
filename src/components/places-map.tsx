@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, Platform, StyleSheet, Text } from 'react-native';
 
 // THEME CODE -- design system. See the note above the styles at the bottom.
-import { colors } from '@/theme';
+import { colors, spacing, type } from '@/theme';
 
 import { MapImageStack, STACK_SIZE } from '@/components/map-image-stack';
 import { MapPlacePreview } from '@/components/map-place-preview';
@@ -46,11 +46,19 @@ type PlacesMapProps = {
   places: Place[];
   friendUsernames?: string[]; // whose photos go on top of each stack
   camera: MapCamera; // where the map is looking; change it to move the map
+  topInset?: number; // how much of the top is covered by controls floating over the map
   onSelectPlace: (placeId: string | null) => void; // a pin was tapped, or null when the map was
   onViewDetails: (placeId: string) => void; // used by the fallback list
 };
 
-export function PlacesMap({ places, friendUsernames = [], camera, onSelectPlace, onViewDetails }: PlacesMapProps) {
+export function PlacesMap({
+  places,
+  friendUsernames = [],
+  camera,
+  topInset = 0,
+  onSelectPlace,
+  onViewDetails,
+}: PlacesMapProps) {
   const MapView = RNMaps?.default;
   const Marker = RNMaps?.Marker;
   const mapRef = useRef<InstanceType<NonNullable<typeof MapView>>>(null);
@@ -72,7 +80,8 @@ export function PlacesMap({ places, friendUsernames = [], camera, onSelectPlace,
       <FlatList
         data={places}
         keyExtractor={(place) => place.id}
-        contentContainerStyle={styles.list}
+        // Starts below whatever floats over the top, so the first row isn't hidden under it.
+        contentContainerStyle={[styles.list, { paddingTop: topInset + spacing.md }]}
         ListHeaderComponent={<Text style={styles.notice}>{"The map isn't available here, so here are the places."}</Text>}
         renderItem={({ item }) => <MapPlacePreview place={item} onViewDetails={() => onViewDetails(item.id)} />}
       />
@@ -83,6 +92,8 @@ export function PlacesMap({ places, friendUsernames = [], camera, onSelectPlace,
     <MapView
       ref={mapRef}
       style={styles.map}
+      // Keeps the compass and the maps' own legal text out from under the floating search bar.
+      mapPadding={{ top: topInset, right: 0, bottom: 0, left: 0 }}
       initialCamera={{
         center: { latitude: camera.latitude, longitude: camera.longitude },
         zoom: camera.zoom,
@@ -158,11 +169,14 @@ const styles = StyleSheet.create({
   map: {
     flex: 1,
   },
+  // The fallback list sits on the canvas, inside the page margins.
   list: {
-    padding: 12,
-    gap: 12,
+    paddingHorizontal: spacing.page,
+    paddingBottom: spacing.xl,
+    gap: spacing.md,
   },
   notice: {
+    fontSize: type.label,
     color: colors.textMuted,
   },
 });

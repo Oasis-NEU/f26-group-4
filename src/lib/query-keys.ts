@@ -29,6 +29,7 @@ export const queryKeys = {
     byUser: (userId: string) => ['reviews', 'user', userId] as const,
     comments: (reviewId: string) => ['reviews', 'comments', reviewId] as const,
     likedIds: ['reviews', 'liked'] as const, // every review the signed-in user liked
+    myRatings: ['reviews', 'myRatings'] as const, // the signed-in user's rating of each place they've rated
   },
   saves: {
     all: ['saves'] as const,

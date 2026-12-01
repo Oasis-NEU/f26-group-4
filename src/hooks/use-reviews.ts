@@ -7,10 +7,12 @@ import { createPost } from '@/services/posts';
 import {
   addReviewComment,
   getLikedReviewIds,
+  getMyRatings,
   getReviewById,
   getReviewComments,
   getReviewsByAuthor,
   likeReview,
+  ratePlace,
   unlikeReview,
 } from '@/services/reviews';
 
@@ -62,6 +64,54 @@ export function useToggleLike() {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.reviews.likedIds });
+    },
+  });
+}
+
+// The signed-in user's rating of every place they've rated. Fetched once and
+// shared by every "You" badge.
+const myRatingsQuery = queryOptions({
+  queryKey: queryKeys.reviews.myRatings,
+  queryFn: getMyRatings,
+});
+
+// Your rating of one place, or undefined if you haven't rated it.
+export function useMyRating(placeId: string): number | undefined {
+  const { data } = useQuery({ ...myRatingsQuery, select: (ratings) => ratings[placeId] });
+  return data;
+}
+
+type RatePlace = { placeId: string; rating: 1 | 2 | 3 | 4 | 5 };
+
+// Tapping the "You" badge and picking stars. The badge changes straight away,
+// on every card for that place, and goes back if saving fails.
+//
+// A rating is a review, so afterwards everything a review changes is
+// refreshed: the place's average, your profile's places, and badges, which
+// count the places you've reviewed.
+export function useRatePlace() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ placeId, rating }: RatePlace) => ratePlace(placeId, rating),
+    onMutate: async ({ placeId, rating }) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.reviews.myRatings });
+      const previous = queryClient.getQueryData<Record<string, number>>(queryKeys.reviews.myRatings);
+      queryClient.setQueryData<Record<string, number>>(queryKeys.reviews.myRatings, (ratings = {}) => ({
+        ...ratings,
+        [placeId]: rating,
+      }));
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      queryClient.setQueryData(queryKeys.reviews.myRatings, context?.previous);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all });
+      queryClient.invalidateQueries({ queryKey: queryKeys.places.all });
+      checkBadges()
+        .then(() => queryClient.invalidateQueries({ queryKey: queryKeys.badges.all }))
+        .catch(() => {}); // a badge check failing shouldn't look like the rating failed
     },
   });
 }

@@ -22,6 +22,7 @@
 // A collection with NO rules matches nothing. That's on purpose: an empty rule
 // set means "I'll add places myself", not "add everything I save".
 
+import { withThe } from './countries';
 import { isCountryInRegion } from './regions';
 
 import { CollectionRules } from '@/types/collection';
@@ -157,8 +158,82 @@ function capitalise(word: string): string {
   return word[0].toUpperCase() + word.slice(1);
 }
 
-// The rules written out as a sentence, to show under the collection's name:
-// "Cafes · Bars in Japan", "Anything in Europe".
+// How each kind of place reads in a title. These are the fixed place types
+// (the place_types table). "other" needs its own words, because "Others in
+// France" isn't English.
+const PLACE_TYPE_TITLES: Record<string, string> = {
+  cafe: 'Cafes',
+  restaurant: 'Restaurants',
+  excursion: 'Excursions',
+  garden: 'Gardens',
+  sport: 'Sports',
+  museum: 'Museums',
+  landmark: 'Landmarks',
+  other: 'Other places',
+};
+
+// How each "suited for" tag reads in a title. A tag says WHO a place suits,
+// which is right on the place itself ("Best suited for: skiers") and wrong as
+// a title: "Skiers in France" reads like a list of people. So each tag gets
+// the activity or kind of trip it stands for: "Skiing in France".
+//
+// Kept short on purpose. An Explore tile has room for two lines of title, so
+// these fit on the first and "in France" gets the second. "Trips with
+// friends" would push the country off the tile.
+//
+// People can add their own tags, and most of those are already activities
+// ("surfing", "street food"). A tag that isn't listed here falls back to the
+// tag itself, capitalised, so a new one still reads fine without an entry.
+// If a new tag reads oddly in a tile, adding it here is a one-line fix.
+const VIBE_TITLES: Record<string, string> = {
+  // The starter tags (the suited_for_tags table).
+  solo: 'Solo travel',
+  friends: 'Friend trips',
+  families: 'Family trips',
+  couples: 'Date spots',
+  groups: 'Group trips',
+  adventure: 'Adventure',
+  skiers: 'Skiing',
+  photography: 'Photography',
+  'remote work': 'Remote work',
+  budget: 'Budget travel',
+
+  // Audience words people are likely to add (they already have an emoji in
+  // src/utils/tag-emoji.ts).
+  hikers: 'Hiking',
+  foodies: 'Food',
+  'pet friendly': 'With pets',
+};
+
+// "cafe" -> "Cafes", because the title stands for more than one of them.
+function placeTypeTitle(placeType: string): string {
+  const known = PLACE_TYPE_TITLES[placeType.trim().toLowerCase()];
+
+  if (known !== undefined) {
+    return known;
+  }
+
+  return capitalise(placeType) + (placeType.endsWith('s') ? '' : 's');
+}
+
+// "skiers" -> "Skiing". See VIBE_TITLES.
+function vibeTitle(vibe: string): string {
+  return VIBE_TITLES[vibe.trim().toLowerCase()] ?? capitalise(vibe);
+}
+
+// WHERE: biggest first, so "Europe · Paris" reads the way people say it.
+// Cities never take "the", so only regions and countries are checked.
+function describeWhere(rules: CollectionRules): string[] {
+  return [
+    ...listOrEmpty(rules.regions).map(withThe),
+    ...listOrEmpty(rules.countries).map(withThe),
+    ...listOrEmpty(rules.cities),
+  ];
+}
+
+// The rules written out as a title: the Explore tiles ("Skiing in France"),
+// and the summary on the New collection screen ("Cafes · Bars in Japan",
+// "Anything in Europe").
 // Gives back an empty string when there are no rules, so the caller can hide
 // the line instead of showing a blank one.
 export function describeRules(rules: CollectionRules | undefined): string {
@@ -167,32 +242,8 @@ export function describeRules(rules: CollectionRules | undefined): string {
   }
 
   // WHAT: the kinds of place first, then the vibes.
-  const what: string[] = [];
-
-  for (const placeType of listOrEmpty(rules.placeTypes)) {
-    // "cafe" -> "Cafes", because the collection holds more than one of them.
-    // Only the kinds of place get an s: "Adventures anywhere" would read oddly.
-    what.push(capitalise(placeType) + (placeType.endsWith('s') ? '' : 's'));
-  }
-
-  for (const vibe of listOrEmpty(rules.vibes)) {
-    what.push(capitalise(vibe));
-  }
-
-  // WHERE: biggest first, so "Europe · Paris" reads the way people say it.
-  const where: string[] = [];
-
-  for (const region of listOrEmpty(rules.regions)) {
-    where.push(region);
-  }
-
-  for (const country of listOrEmpty(rules.countries)) {
-    where.push(country);
-  }
-
-  for (const city of listOrEmpty(rules.cities)) {
-    where.push(city);
-  }
+  const what = [...listOrEmpty(rules.placeTypes).map(placeTypeTitle), ...listOrEmpty(rules.vibes).map(vibeTitle)];
+  const where = describeWhere(rules);
 
   if (what.length > 0 && where.length > 0) {
     return what.join(' · ') + ' in ' + where.join(' · ');
@@ -209,26 +260,34 @@ export function describeRules(rules: CollectionRules | undefined): string {
 // the New collection screen that says what a sub-collection is narrowed to.
 //
 // describeRules gives "Anything in France" and "Cafes in Japan", which read
-// fine as a heading but badly in a sentence. This gives "in France" and "that
-// are Cafes in Japan", so the screen can say "Only places in France can land
-// in here."
+// fine as a heading but badly in a sentence. This gives "in France", "that
+// are Cafes in Japan" and "suited for skiers in France", so the screen can say
+// "Only places in France can land in here."
+//
+// Vibes use the tag itself here, not the title words: "places suited for
+// couples" is the sentence, where "places that are Date spots" isn't.
 export function describeRulesAsLimit(rules: CollectionRules | undefined): string {
-  const sentence = describeRules(rules);
-
-  if (sentence === '') {
+  if (rules === undefined || isEmptyRules(rules)) {
     return '';
   }
 
-  // "Anything in France" -> "in France"
-  if (sentence.startsWith('Anything in ')) {
-    return sentence.replace('Anything in ', 'in ');
+  const types = listOrEmpty(rules.placeTypes).map(placeTypeTitle);
+  const vibes = listOrEmpty(rules.vibes);
+  const where = describeWhere(rules);
+  const parts: string[] = [];
+
+  if (types.length > 0) {
+    parts.push('that are ' + types.join(' · '));
   }
 
-  // "Cafes anywhere" -> "that are Cafes", since "anywhere" adds nothing here.
-  if (sentence.endsWith(' anywhere')) {
-    return 'that are ' + sentence.replace(' anywhere', '');
+  if (vibes.length > 0) {
+    parts.push('suited for ' + vibes.join(' · '));
   }
 
-  // "Cafes in Japan" -> "that are Cafes in Japan"
-  return 'that are ' + sentence;
+  // No "anywhere" when there's no place: in a sentence it adds nothing.
+  if (where.length > 0) {
+    parts.push('in ' + where.join(' · '));
+  }
+
+  return parts.join(' ');
 }

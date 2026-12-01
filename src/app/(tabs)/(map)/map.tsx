@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Keyboard, Platform, StyleSheet, Text, View } from 'react-native';
+import { Keyboard, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
 // THEME CODE -- design system. See the note above the styles at the bottom.
-import { colors, TOP_BUFFER } from '@/theme';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { borderWidth, colors, radius, spacing, TOP_BUFFER, type } from '@/theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { MapPlacePreview } from '@/components/map-place-preview';
 import { PlacesMap, WORLD_CAMERA, type MapCamera } from '@/components/places-map';
@@ -13,6 +13,8 @@ import { useFollowingIds, useFriendUsernames } from '@/hooks/use-follows';
 import { useFilterOptions, usePlaces } from '@/hooks/use-places';
 import { useReviewsByUser } from '@/hooks/use-reviews';
 import { useUserId } from '@/hooks/use-session';
+import { countryBounds, countryNamed, countryStartingWith, withThe } from '@/lib/countries';
+import { cameraForBounds } from '@/lib/map-camera';
 import { hasFriendPost, placesInSearchedCountry } from '@/lib/place-search';
 import type { Place } from '@/types/place';
 
@@ -79,19 +81,58 @@ export default function MapScreen() {
   // The people the signed-in user follows, so their photos come first on the pins.
   const friendUsernames = useFriendUsernames().data ?? NO_USERNAMES;
 
-  // Searching a country zooms to it; any other search moves the map to the first match;
-  // clearing the search zooms back out.
-  const camera = useMemo<MapCamera>(() => {
-    if (query.trim() && searchedCountryPlaces) {
-      const country = countryCamera(searchedCountryPlaces);
-      if (country) return country;
+  // The search bar floats over the map, so the map (and the fallback list) needs to know how
+  // much of its top is covered.
+  const insets = useSafeAreaInsets();
+  const [overlayHeight, setOverlayHeight] = useState(0);
+  const topInset = insets.top + TOP_BUFFER + overlayHeight;
+
+  // The part of the map that isn't under the search bar, for fitting a country into it.
+  // The window until the map has been measured.
+  const window = useWindowDimensions();
+  const [mapSize, setMapSize] = useState<{ width: number; height: number } | null>(null);
+  const viewportWidth = mapSize?.width ?? window.width;
+  const viewportHeight = Math.max(1, (mapSize?.height ?? window.height) - topInset);
+
+  // Where the map looks for the search, and the country it zoomed to if that country has no
+  // places (for the note at the top). In this order:
+  //   1. a country with places: fit its places
+  //   2. a country's full name, places or not: the country itself
+  //   3. any other search: the first place it matches
+  //   4. the start of a country's name, when no place matches ("per" -> Peru)
+  //   5. no search: the whole world
+  // Full names come before place matches so "Peru" shows Peru, not a cafe called Peru.
+  const searchView = useMemo<{ camera: MapCamera; emptyCountry?: string }>(() => {
+    const text = query.trim();
+    if (!text) return { camera: WORLD_CAMERA };
+
+    if (searchedCountryPlaces) {
+      const camera = countryCamera(searchedCountryPlaces);
+      if (camera) return { camera };
     }
+
+    const viewport = { width: viewportWidth, height: viewportHeight };
+    const zoomToCountry = (name: string) => {
+      const bounds = countryBounds(name);
+      return bounds ? { camera: cameraForBounds(bounds, viewport), emptyCountry: name } : null;
+    };
+
+    const named = countryNamed(text);
+    const namedView = named && zoomToCountry(named.name);
+    if (namedView) return namedView;
+
     const first = places[0];
-    const hasCoordinates = first?.latitude !== undefined && first?.longitude !== undefined;
-    return query.trim() && hasCoordinates
-      ? { latitude: first.latitude!, longitude: first.longitude!, zoom: 10 }
-      : WORLD_CAMERA;
-  }, [places, query, searchedCountryPlaces]);
+    if (first?.latitude !== undefined && first?.longitude !== undefined) {
+      return { camera: { latitude: first.latitude, longitude: first.longitude, zoom: 10 } };
+    }
+
+    const partial = countryStartingWith(text);
+    const partialView = partial && zoomToCountry(partial.name);
+    if (partialView) return partialView;
+
+    return { camera: WORLD_CAMERA };
+  }, [places, query, searchedCountryPlaces, viewportWidth, viewportHeight]);
+  const camera = searchView.camera;
 
   // When the keyboard opens it covers the bottom of the map, so the preview card is lifted by
   // however much of the map area the keyboard covers.
@@ -119,35 +160,64 @@ export default function MapScreen() {
     router.push({ pathname: '/place/[id]', params: { id: placeId } });
   }
 
+  // Tapping the map (to close the card) or a pin (to open one). Either way you've moved on
+  // from the search box, so the keyboard goes away: tapping outside it is how you change
+  // your mind about searching.
+  function selectPlace(placeId: string | null) {
+    Keyboard.dismiss();
+    setSelectedId(placeId);
+  }
+
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <SearchFilterBar
-        query={query}
-        onChangeQuery={setQuery}
-        placeTypes={placeTypes}
-        suitedFor={suitedFor}
-        onChangePlaceTypes={setPlaceTypes}
-        onChangeSuitedFor={setSuitedFor}
-        onlyMine={onlyMine}
-        onChangeOnlyMine={setOnlyMine}
-        onlyFriends={onlyFriends}
-        onChangeOnlyFriends={setOnlyFriends}
-        placeTypeOptions={filterOptions.placeTypes}
-        suitedForOptions={filterOptions.suitedFor}
-      />
+    <View style={styles.screen}>
+      {/* The map shows right away, full-bleed under the status bar; pins are added when they arrive */}
+      <View
+        ref={mapAreaRef}
+        style={styles.mapArea}
+        collapsable={false}
+        onLayout={(e) => setMapSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
+      >
+        <PlacesMap
+          places={places}
+          friendUsernames={friendUsernames}
+          camera={camera}
+          topInset={topInset}
+          onSelectPlace={selectPlace}
+          onViewDetails={openDetails}
+        />
 
-      {/* The map shows right away; pins are added when they arrive */}
-      <View ref={mapAreaRef} style={styles.mapArea} collapsable={false}>
-        <PlacesMap places={places} friendUsernames={friendUsernames} camera={camera} onSelectPlace={setSelectedId} onViewDetails={openDetails} />
-
-        {!placesQuery.isPending && places.length === 0 && (
-          <View style={styles.banner}>
-            <Text>No places match</Text>
+        {/* The search field floats at the top (docs/design/screens.md, Map). box-none lets taps
+            between the controls reach the map. */}
+        <View style={[styles.overlay, { top: insets.top + TOP_BUFFER }]} pointerEvents="box-none">
+          <View onLayout={(e) => setOverlayHeight(e.nativeEvent.layout.height)} pointerEvents="box-none">
+            <SearchFilterBar
+              query={query}
+              onChangeQuery={setQuery}
+              placeholder="Search places or countries"
+              placeTypes={placeTypes}
+              suitedFor={suitedFor}
+              onChangePlaceTypes={setPlaceTypes}
+              onChangeSuitedFor={setSuitedFor}
+              onlyMine={onlyMine}
+              onChangeOnlyMine={setOnlyMine}
+              onlyFriends={onlyFriends}
+              onChangeOnlyFriends={setOnlyFriends}
+              placeTypeOptions={filterOptions.placeTypes}
+              suitedForOptions={filterOptions.suitedFor}
+            />
           </View>
-        )}
+
+          {!placesQuery.isPending && places.length === 0 && (
+            <View style={styles.banner}>
+              <Text style={styles.bannerText}>
+                {searchView.emptyCountry ? `No places in ${withThe(searchView.emptyCountry)} yet` : 'No places match'}
+              </Text>
+            </View>
+          )}
+        </View>
 
         {selected && (
-          <View style={[styles.preview, { bottom: 12 + keyboardLift }]}>
+          <View style={[styles.preview, { bottom: spacing.md + keyboardLift }]}>
             <MapPlacePreview
               place={selected}
               onViewDetails={() => openDetails(selected.id)}
@@ -156,7 +226,7 @@ export default function MapScreen() {
           </View>
         )}
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
@@ -171,26 +241,40 @@ export default function MapScreen() {
 // than putting a hex code back in here.
 // ---------------------------------------------------------------------------
 const styles = StyleSheet.create({
+  // Canvas shows only where there's no map (the fallback list, or before the map draws).
   screen: {
-    paddingTop: TOP_BUFFER,
     flex: 1,
+    backgroundColor: colors.canvas,
   },
   mapArea: {
     flex: 1,
   },
-  banner: {
+  // The floating controls. The search bar brings its own page margins.
+  overlay: {
     position: 'absolute',
-    top: 12,
-    alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    borderRadius: 16,
-    backgroundColor: colors.background,
+    left: 0,
+    right: 0,
+    gap: spacing.md,
   },
+  // A white pill with a hairline, like the search field above it: information, not a button.
+  banner: {
+    alignSelf: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.round,
+    borderWidth: borderWidth.hairline,
+    borderColor: colors.hairline,
+    backgroundColor: colors.card,
+  },
+  bannerText: {
+    fontSize: type.label,
+    fontWeight: '500',
+    color: colors.text,
+  },
+  // Inside the page margins, like everything else that isn't the map.
   preview: {
     position: 'absolute',
-    left: 12,
-    right: 12,
-    bottom: 12,
+    left: spacing.page,
+    right: spacing.page,
   },
 });

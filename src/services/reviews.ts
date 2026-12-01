@@ -55,6 +55,39 @@ export async function getLikedReviewIds(): Promise<string[]> {
   return data.map((row) => row.review_id);
 }
 
+// The signed-in user's rating of every place they've rated, as { placeId: rating }.
+// Shared by every "You" badge, the way getLikedReviewIds is shared by every
+// heart (docs/data-layer.md, rule 6).
+export async function getMyRatings(): Promise<Record<string, number>> {
+  const userId = await currentUserId();
+  const { data, error } = await supabase.from('reviews').select('place_id, rating').eq('author_id', userId);
+  if (error) throw error;
+  const ratings: Record<string, number> = {};
+  for (const row of data) {
+    ratings[row.place_id] = row.rating;
+  }
+  return ratings;
+}
+
+// Rates a place without writing a post: what tapping the "You" badge does.
+//
+// There's one review per person per place, and the rating lives on it. So if
+// you've already reviewed the place this changes only the rating, and leaves
+// what you wrote, your tags and your photos alone. If you haven't, it adds a
+// review that's just the rating.
+//
+// That's why this is an upsert of the rating column and not create_review():
+// that function replaces the words and tags as well, so a quick rating would
+// wipe the review you'd written. The row-level security on reviews already
+// lets you add and edit your own.
+export async function ratePlace(placeId: string, rating: number): Promise<void> {
+  const userId = await currentUserId();
+  const { error } = await supabase
+    .from('reviews')
+    .upsert({ place_id: placeId, author_id: userId, rating }, { onConflict: 'place_id,author_id' });
+  if (error) throw error;
+}
+
 export async function likeReview(reviewId: string): Promise<void> {
   // user_id fills itself in from the session.
   const { error } = await supabase.from('review_likes').insert({ review_id: reviewId });

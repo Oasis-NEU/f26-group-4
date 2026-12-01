@@ -174,7 +174,7 @@ Every key is in `src/lib/query-keys.ts`. Add a new one there before a hook uses 
 | --- | --- |
 | `places` | `all`, `list(filters)`, `detail(id)`, `byIds(ids)`, `types`, `tags` |
 | `cities` | `all`, `list(filters)`, `detail(id)`, `places(id)`, `pick(id)`, `search(query)` |
-| `reviews` | `all`, `byUser(userId)`, `likedIds` |
+| `reviews` | `all`, `byUser(userId)`, `likedIds`, `myRatings` |
 | `saves` | `all`, `ids`, `places` ("All saved"), `loose` (saved but in no collection) |
 | `collections` | `all`, `mine`, `ofProfile(ownerId)`, `detail(id)` |
 | `profiles` | `all`, `detail(id)`, `byIds(ids)`, `usernameAvailable(username)` |
@@ -211,6 +211,8 @@ What exists, on Supabase. Functions about the signed-in user don't take their id
 | | `getReviewById(id): AuthoredReview \| null` | one post, opened directly -- reviews/[id] |
 | | `getLikedReviewIds(): string[]` | every review the signed-in user liked |
 | | `likeReview(reviewId)`, `unlikeReview(reviewId)` | |
+| | `getMyRatings(): Record<placeId, rating>` | the signed-in user's rating of every place they've rated, shared by every "You" badge |
+| | `ratePlace(placeId, rating)` | the "You" badge's sheet. Upserts only the `rating` column of your review, so anything you wrote, tagged or added stays; with no review yet, it adds one that's just the rating. Not `create_review()`, which would replace the words and tags |
 | | `getReviewComments(reviewId)`, `addReviewComment(reviewId, text)` | Replies to one review |
 | `users.ts` | `getProfile(id): Profile \| null` | yours has your full `status`; anyone's has the trimmed `visibleStatus` |
 | | `getProfilesByIds(ids): Profile[]` | several people in one request, in the order given (followers, blocked accounts) |
@@ -254,6 +256,7 @@ Every hook that takes one id also accepts `undefined`, and waits until the id is
 | | `useCollectionsContaining(placeId)`, `useRenameCollection()`, `useDeleteCollection()`, `useAddToCollection()` | **add** with the save sheet | |
 | `use-reviews.ts` | `useReviewsByUser(userId)`, `useIsLiked(reviewId)`, `useToggleLike()` | `getReviewsByAuthor`, `getLikedReviewIds`, `likeReview` / `unlikeReview` | Profile, `PlaceCard` |
 | | `useReview(id)` | `getReviewById` | reviews/[id] |
+| | `useMyRating(placeId)`, `useRatePlace()` | `getMyRatings`, `ratePlace` | `YourRatingBadge` and `RatePlaceSheet` (`PlaceCard`, Place details) |
 | | `useReviewComments(reviewId)`, `useAddReviewComment(reviewId)` | `getReviewComments`, `addReviewComment` | Comments modal |
 | | `useCreatePost()` | `createPost` | Upload |
 | `use-profiles.ts` | `useProfile(id)`, `useProfilesByIds(ids)`, `useUpdateProfile()` | `getProfile`, `getProfilesByIds`, `updateProfile` | Profile, Edit profile, Settings, connections/[id] |
@@ -277,6 +280,7 @@ Every hook that takes one id also accepts `undefined`, and waits until the id is
 | `useToggleSave` | yes, `saves.ids` | `saves.all`, `collections.all` (unsaving uncollects) |
 | `useToggleLike` | yes, `reviews.likedIds` | `reviews.likedIds` |
 | `useAddReviewComment` | no | `reviews.all`, `places.all` |
+| `useRatePlace` | yes, `reviews.myRatings` | `reviews.all`, `places.all` (the average changes), `badges.all` (a rating is a review) |
 | `useRemoveFromCollection` | no | `collections.all`, `saves.all` |
 | `useCreateCollection` | no | `collections.all`, `saves.all` (places put in straight away stop being loose), `badges.all` (Curator) |
 | `useCreatePost` | no | `places.all`, `cities.all`, `reviews.all`, `collections.all`, `saves.all`, `interests.suggested`, `badges.all` (most badges) |
