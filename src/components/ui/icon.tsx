@@ -42,7 +42,8 @@ type IconName =
   | 'camera'
   | 'image'
   | 'bell'
-  | 'bell-off';
+  | 'bell-off'
+  | 'trash';
 
 // Our name on the left, Feather's name on the right.
 const FEATHER_NAMES = {
@@ -72,6 +73,7 @@ const FEATHER_NAMES = {
   image: 'image',
   bell: 'bell',
   'bell-off': 'bell-off',
+  trash: 'trash-2',
 } as const;
 
 type IconProps = {

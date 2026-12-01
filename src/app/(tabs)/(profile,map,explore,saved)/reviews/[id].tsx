@@ -3,14 +3,18 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 
+import { ActionSheet } from '@/components/action-sheet';
 import { CommentButton } from '@/components/comment-button';
 import { CommentsModal } from '@/components/comments-modal';
+import { ConfirmModal } from '@/components/confirm-modal';
+import { EditPostSheet } from '@/components/edit-post-sheet';
 import { LikeButton } from '@/components/like-button';
 import { MediaStrip } from '@/components/media-strip';
 import { POST_ACTION_PADDING } from '@/components/post-action';
 import { CornerRating, Icon } from '@/components/ui';
 import { UserChip } from '@/components/user-chip';
-import { useIsLiked, useReview, useToggleLike } from '@/hooks/use-reviews';
+import { useDeleteReview, useIsLiked, useReview, useToggleLike } from '@/hooks/use-reviews';
+import { useUserId } from '@/hooks/use-session';
 import { colors, lineHeight, radius, spacing, type } from '@/theme';
 import { getCountryFlag } from '@/utils/country-flags';
 
@@ -23,6 +27,10 @@ import { getCountryFlag } from '@/utils/country-flags';
 // with the Feed's own pieces: a big rounded photo you can swipe, who posted it
 // in the top-left, their rating in the top-right, the place's name across the
 // bottom on a dark fade, then the like and comment buttons and the full text.
+//
+// On your own post, ••• at the top right opens a menu: Edit post (your words
+// and stars, in EditPostSheet), Delete post (after an "are you sure?"), or
+// Cancel.
 
 // The Feed's photos are a little shorter than they are wide; these match.
 const PHOTO_HEIGHT_RATIO = 0.98;
@@ -35,11 +43,17 @@ export default function PostDetailPage() {
   const reviewQuery = useReview(id);
   const isLiked = useIsLiked(id);
   const toggleLike = useToggleLike();
+  const deleteReview = useDeleteReview();
+  const myUserId = useUserId();
   const [isCommentsOpen, setIsCommentsOpen] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const { width: screenWidth } = useWindowDimensions();
   const photoWidth = screenWidth - spacing.page * 2;
 
   const review = reviewQuery.data;
+  const isMine = !!review && !!myUserId && review.authorId === myUserId;
 
   // The header's back arrow only appears when there's a screen to go back TO
   // (see collection/[id].tsx) -- a direct link or a reload has none, so this
@@ -63,6 +77,24 @@ export default function PostDetailPage() {
     headerStyle: { backgroundColor: colors.canvas },
     headerShadowVisible: false,
   };
+
+  // Your own post's options, drawn like the back arrow on the other side.
+  const optionsButton = () => (
+    <Pressable onPress={() => setIsMenuOpen(true)} accessibilityRole="button" accessibilityLabel="Post options" hitSlop={8}>
+      <Icon name="more" size={24} />
+    </Pressable>
+  );
+
+  // While the post is being deleted (and in the moment before going back),
+  // nothing but a spinner, so the page doesn't flash "not available".
+  if (deleteReview.isPending || deleteReview.isSuccess) {
+    return (
+      <View style={styles.centered}>
+        <Stack.Screen options={{ ...headerOptions, title: '' }} />
+        <ActivityIndicator />
+      </View>
+    );
+  }
 
   if (reviewQuery.isPending) {
     return (
@@ -94,9 +126,15 @@ export default function PostDetailPage() {
     router.push({ pathname: '/place/[id]', params: { id: review!.placeID } });
   }
 
+  // Goes back to wherever the post was opened from once it's gone.
+  function confirmDelete() {
+    setIsDeleteOpen(false);
+    deleteReview.mutate(review!.id, { onSuccess: goBack });
+  }
+
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Stack.Screen options={{ ...headerOptions, title: 'Post' }} />
+      <Stack.Screen options={{ ...headerOptions, title: 'Post', headerRight: isMine ? optionsButton : undefined }} />
 
       {/* With no photo the card stays grey, and the fade still makes the white
           words readable on it. */}
@@ -148,7 +186,35 @@ export default function PostDetailPage() {
         </Text>
       )}
 
+      {deleteReview.isError && <Text style={styles.error}>Couldn&apos;t delete the post. Try again.</Text>}
+
       {isCommentsOpen && <CommentsModal reviewId={review.id} onClose={() => setIsCommentsOpen(false)} />}
+
+      {isMine && (
+        <>
+          <ActionSheet
+            visible={isMenuOpen}
+            title="Your post"
+            actions={[
+              { label: 'Edit post', icon: 'edit', onPress: () => setIsEditing(true) },
+              { label: 'Delete post', icon: 'trash', destructive: true, onPress: () => setIsDeleteOpen(true) },
+            ]}
+            onClose={() => setIsMenuOpen(false)}
+          />
+
+          {isEditing && <EditPostSheet review={review} onClose={() => setIsEditing(false)} />}
+
+          <ConfirmModal
+            visible={isDeleteOpen}
+            title="Delete this post?"
+            message={`This deletes your post about ${review.placeName}: its photos, its likes and comments, and your rating of the place. You can't undo this.`}
+            confirmLabel="Delete"
+            destructive
+            onConfirm={confirmDelete}
+            onCancel={() => setIsDeleteOpen(false)}
+          />
+        </>
+      )}
     </ScrollView>
   );
 }
@@ -228,5 +294,12 @@ const styles = StyleSheet.create({
   },
   captionName: {
     fontWeight: '700',
+  },
+  // There's no red in the design system; this is the darkened pink AuthInput
+  // already uses for errors.
+  error: {
+    marginTop: spacing.md,
+    fontSize: type.label,
+    color: colors.roseText,
   },
 });

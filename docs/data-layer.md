@@ -214,6 +214,8 @@ What exists, on Supabase. Functions about the signed-in user don't take their id
 | | `getMyRatings(): Record<placeId, rating>` | the signed-in user's rating of every place they've rated, shared by every "You" badge |
 | | `ratePlace(placeId, rating)` | the "You" badge's sheet. Upserts only the `rating` column of your review, so anything you wrote, tagged or added stays; with no review yet, it adds one that's just the rating. Not `create_review()`, which would replace the words and tags |
 | | `getReviewComments(reviewId)`, `addReviewComment(reviewId, text)` | Replies to one review |
+| | `updateReview(reviewId, { rating, body })` | Edit post: your own post's words and stars only (photos, tags and place stay as posted). Throws if no row changed, i.e. it isn't yours |
+| | `deleteReview(reviewId)` | Delete post: the database cascades its photo list, likes and comments, and your rating goes with it (it lives on the review); then `deleteMedia` removes the photo files. The place stays. Earned badges stay too |
 | `users.ts` | `getProfile(id): Profile \| null` | yours has your full `status`; anyone's has the trimmed `visibleStatus` |
 | | `getProfilesByIds(ids): Profile[]` | several people in one request, in the order given (followers, blocked accounts) |
 | | `updateProfile(changes)` | the signed-in user only; routes each field to its table |
@@ -259,6 +261,7 @@ Every hook that takes one id also accepts `undefined`, and waits until the id is
 | | `useMyRating(placeId)`, `useRatePlace()` | `getMyRatings`, `ratePlace` | `YourRatingBadge` and `RatePlaceSheet` (`PlaceCard`, Place details) |
 | | `useReviewComments(reviewId)`, `useAddReviewComment(reviewId)` | `getReviewComments`, `addReviewComment` | Comments modal |
 | | `useCreatePost()` | `createPost` | Upload |
+| | `useUpdateReview()`, `useDeleteReview()` | `updateReview`, `deleteReview` | reviews/[id]'s ••• menu (`ActionSheet`), `EditPostSheet` |
 | `use-profiles.ts` | `useProfile(id)`, `useProfilesByIds(ids)`, `useUpdateProfile()` | `getProfile`, `getProfilesByIds`, `updateProfile` | Profile, Edit profile, Settings, connections/[id] |
 | | `useCheckUsername()` returns `(username) => Promise<boolean>` | `isUsernameAvailable` | Create account, Edit profile |
 | `use-follows.ts` | `useFollowerIds(userId)`, `useFollowingIds(userId)`, `useFollowRequests()`, `useSuggestedFriends()`, `useFriendUsernames()` | `follows.ts`, `getSuggestedFriends`, `getFriendUsernames` | Profile, Map, Privacy, Close friends, connections/[id] |
@@ -284,6 +287,8 @@ Every hook that takes one id also accepts `undefined`, and waits until the id is
 | `useRemoveFromCollection` | no | `collections.all`, `saves.all` |
 | `useCreateCollection` | no | `collections.all`, `saves.all` (places put in straight away stop being loose), `badges.all` (Curator) |
 | `useCreatePost` | no | `places.all`, `cities.all`, `reviews.all`, `collections.all`, `saves.all`, `interests.suggested`, `badges.all` (most badges) |
+| `useUpdateReview` | no; stays pending until the fresh post loads | `reviews.all`, `places.all` (the average changes) |
+| `useDeleteReview` | removes `reviews.detail(id)` | `reviews.all`, `places.all`, `collections.all`, `saves.all` (averages change). Not badges: earned ones stay |
 | `useUpdateProfile` | no; stays pending until the fresh profile loads | `profiles.all`, `interests.all`, `follows.suggestions`, `badges.all` when goals changed (Goal Getter) |
 | `useFollow`, `useUnfollow`, `useAcceptFollowRequest`, `useDeclineFollowRequest` | no | `follows.all`, `profiles.all`, `places.all` (friends' ratings change) |
 | `useSetNotifyPrefs` | no | `follows.status(userId)` |

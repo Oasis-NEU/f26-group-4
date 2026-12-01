@@ -1,5 +1,17 @@
 import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import {
+  Animated,
+  LayoutAnimation,
+  Modal,
+  PanResponder,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, KeyboardSafeView } from '@/components/ui';
@@ -7,18 +19,21 @@ import { colors, letterSpacing, radius, spacing, type } from '@/theme';
 
 // The sheet shell every Edit profile panel (cover, photo, name, status, bio,
 // interests...) is built on, so they share one look instead of seven slightly
-// different ones. The profile's two small sheets (follow requests, and the
-// bell on someone's profile) use it too. "Done" just closes the panel -- it
-// never saves; Save lives on the Edit profile screen itself.
+// different ones. The other sheets use it too: follow requests, the bell on
+// someone's profile, a post's ••• menu (ActionSheet) and Edit post. "Done"
+// just closes the panel -- it never saves; Save lives on the Edit profile
+// screen itself.
 //
 // The look: the warm canvas, like a page, with 22pt top corners and a heavy
 // 22pt title, so the white fields and pills inside it sit on paper the way
 // they do on a screen (docs/design/README.md, rules 1 and 8).
 //
-// NOTE: this is a plain Modal, not a real drag-to-resize bottom sheet (no
-// @gorhom/bottom-sheet yet -- see the Edit profile plan's note to check with
-// the group before adding it). The bar at the top is decorative, not a
-// working drag handle.
+// The bar at the top is a real handle. Drag it (or the title) up and the
+// sheet opens out to nearly the whole screen; drag down and it goes back to
+// its own size, or closes if you pull far or fast, like Done. React Native's
+// own PanResponder does the dragging -- no bottom-sheet library, so nothing
+// new to install (the Edit profile plan said to check with the group before
+// adding @gorhom/bottom-sheet).
 
 type EditPanelSheetProps = {
   visible: boolean;
@@ -28,29 +43,113 @@ type EditPanelSheetProps = {
   headerContent?: ReactNode;
   doneDisabled?: boolean;
   showDone?: boolean;
+  // Called once the sheet has finished sliding away -- on iPhone and the web
+  // only, since React Native doesn't report it on Android (Modal's onDismiss).
+  // A sheet that opens another pop-up waits for this (see ActionSheet).
+  onDismiss?: () => void;
 };
 
-export function EditPanelSheet({ visible, title, onClose, children, headerContent, doneDisabled = false, showDone = true }: EditPanelSheetProps) {
+// How far a drag has to go, or how fast, to count. Small ones spring back.
+const DRAG_DISTANCE = 24;
+const CLOSE_DISTANCE = 96;
+const FLICK_SPEED = 0.5;
+
+export function EditPanelSheet({
+  visible,
+  title,
+  onClose,
+  children,
+  headerContent,
+  doneDisabled = false,
+  showDone = true,
+  onDismiss,
+}: EditPanelSheetProps) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const [isExpanded, setIsExpanded] = useState(false);
+  // How far the sheet is being pulled down, while a finger is on the handle.
+  const [dragY] = useState(() => new Animated.Value(0));
+
+  // Every time the sheet opens, it starts at its own size again.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (!visible) setIsExpanded(false);
+  }
+
+  function resize(expand: boolean) {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setIsExpanded(expand);
+  }
+
+  const drag = PanResponder.create({
+    // Taps on Done still go to Done: the button claims a touch before this does.
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (_event, gesture) => Math.abs(gesture.dy) > 4,
+    // The sheet follows the finger down. Going up it stays put and opens out
+    // when you let go.
+    onPanResponderMove: (_event, gesture) => dragY.setValue(Math.max(0, gesture.dy)),
+    onPanResponderRelease: (_event, gesture) => {
+      Animated.spring(dragY, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start();
+      const pulledUp = gesture.dy < -DRAG_DISTANCE || gesture.vy < -FLICK_SPEED;
+      const flungDown = gesture.vy > FLICK_SPEED * 2;
+      if (pulledUp) {
+        if (!isExpanded) resize(true);
+      } else if (isExpanded) {
+        // Opened out: a pull down goes back to its own size, a long or fast one closes it.
+        if (gesture.dy > CLOSE_DISTANCE * 2 || flungDown) onClose();
+        else if (gesture.dy > DRAG_DISTANCE) resize(false);
+      } else if (gesture.dy > CLOSE_DISTANCE || flungDown) {
+        onClose();
+      }
+    },
+    onPanResponderTerminate: () => {
+      Animated.spring(dragY, { toValue: 0, useNativeDriver: false, bounciness: 0 }).start();
+    },
+  });
+
+  // Opened out: the whole screen but the status bar and a strip of backdrop.
+  const expandedHeight = windowHeight - insets.top - spacing.xl;
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
       {/* fill={false}: the backdrop above takes the whole screen, so this
           sizes to the sheet and sits at the bottom. */}
       <KeyboardSafeView fill={false}>
       {/* The bottom padding keeps the last row clear of the home indicator. */}
-      <View style={[styles.sheet, { paddingBottom: spacing.lg + insets.bottom }]}>
-        <View style={styles.handle} />
-        <View style={styles.header}>
-          <Text accessibilityRole="header" style={styles.title}>
-            {title}
-          </Text>
-          {showDone && <Button label="Done" onPress={onClose} disabled={doneDisabled} />}
+      <Animated.View
+        style={[
+          styles.sheet,
+          isExpanded && { height: expandedHeight, maxHeight: expandedHeight },
+          { paddingBottom: spacing.lg + insets.bottom, transform: [{ translateY: dragY }] },
+        ]}
+      >
+        {/* What you grab: the bar and the title row. */}
+        <View {...drag.panHandlers}>
+          <View
+            style={styles.handleArea}
+            accessible
+            accessibilityRole="button"
+            accessibilityLabel={isExpanded ? 'Make this smaller' : 'Make this bigger'}
+            accessibilityActions={[{ name: 'activate' }]}
+            onAccessibilityAction={() => resize(!isExpanded)}
+          >
+            <View style={styles.handle} />
+          </View>
+          <View style={styles.header}>
+            <Text accessibilityRole="header" style={styles.title}>
+              {title}
+            </Text>
+            {showDone && <Button label="Done" onPress={onClose} disabled={doneDisabled} />}
+          </View>
         </View>
         {headerContent}
-        <ScrollView keyboardShouldPersistTaps="handled">{children}</ScrollView>
-      </View>
+        {/* No rubbery bounce when everything already fits. */}
+        <ScrollView keyboardShouldPersistTaps="handled" alwaysBounceVertical={false}>
+          {children}
+        </ScrollView>
+      </Animated.View>
       </KeyboardSafeView>
     </Modal>
   );
@@ -67,16 +166,19 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.photoCard,
     borderTopRightRadius: radius.photoCard,
     paddingHorizontal: spacing.page,
-    paddingTop: spacing.md,
     maxHeight: '85%',
   },
+  // A taller strip than the bar itself, so it's easy to catch.
+  handleArea: {
+    alignItems: 'center',
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+  },
   handle: {
-    alignSelf: 'center',
     width: 36,
     height: 4,
     borderRadius: radius.round,
     backgroundColor: colors.hairline,
-    marginBottom: spacing.md,
   },
   header: {
     flexDirection: 'row',

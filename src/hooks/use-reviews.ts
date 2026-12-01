@@ -1,4 +1,5 @@
-// Reviews: a person's reviews, likes, and posting from Upload.
+// Reviews: a person's reviews, likes, posting from Upload, and editing or
+// deleting your own post.
 import { queryOptions, skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { queryKeys } from '@/lib/query-keys';
@@ -6,6 +7,7 @@ import { checkBadges } from '@/services/badges';
 import { createPost } from '@/services/posts';
 import {
   addReviewComment,
+  deleteReview,
   getLikedReviewIds,
   getMyRatings,
   getReviewById,
@@ -14,6 +16,7 @@ import {
   likeReview,
   ratePlace,
   unlikeReview,
+  updateReview,
 } from '@/services/reviews';
 
 // Every review one person wrote, newest first. Waits while there's no id yet.
@@ -133,6 +136,47 @@ export function useCreatePost() {
       // Most badges are earned by posting -- see docs/data-layer.md ("Badges").
       checkBadges().then(() => queryClient.invalidateQueries({ queryKey: queryKeys.badges.all }));
     },
+  });
+}
+
+type UpdateReview = { reviewId: string; rating: number; body: string };
+
+// Edit post: your post's words and star rating. Afterwards everything that
+// shows the post is refreshed -- its own page, your profile, the place's
+// reviews and average, and your rating of the place.
+export function useUpdateReview() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ reviewId, rating, body }: UpdateReview) => updateReview(reviewId, { rating, body }),
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.places.all }),
+      ]),
+  });
+}
+
+// Delete post. The post's own page is dropped from the cache, so it can't
+// come back from there, and everything it showed up in is refreshed: your
+// profile, the place's reviews and average, your rating of the place, and the
+// places in Saved and collections (their averages change). Badges you've
+// earned stay -- checkBadges only ever adds or levels up.
+export function useDeleteReview() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (reviewId: string) => deleteReview(reviewId),
+    onSuccess: (_data, reviewId) => {
+      queryClient.removeQueries({ queryKey: queryKeys.reviews.detail(reviewId), exact: true });
+    },
+    onSettled: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.reviews.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.places.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.collections.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.saves.all }),
+      ]),
   });
 }
 
