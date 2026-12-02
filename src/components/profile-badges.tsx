@@ -110,6 +110,7 @@ function EarnedBadges({ profileId, showLocked }: { profileId: string; showLocked
           primaryLabel="Close"
           onPrimaryPress={() => setTapped(null)}
           shareable={!!tapped.earned}
+          ownerId={profileId}
         />
       )}
     </View>

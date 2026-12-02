@@ -18,6 +18,10 @@ import { Platform, Share } from 'react-native';
 //
 // A browser without a share sheet (most desktop ones) copies the link instead,
 // and `copied` is true for a moment so the button can say so.
+//
+// useShareMessage underneath is the general version -- share these words, or
+// copy them where there's no share sheet -- which a badge's Share button uses
+// on the web too (badge-detail-card.tsx).
 
 const COPIED_FOR_MS = 2000;
 
@@ -27,7 +31,10 @@ export function profileLink(userId: string): string {
   return Linking.createURL(`/user/${userId}`);
 }
 
-export function useShareProfile() {
+// Shares `message` through the phone's (or the browser's) share sheet. A
+// browser without one copies `copyText` instead -- the whole message unless
+// something shorter is given -- and `copied` is true for a moment.
+export function useShareMessage() {
   const [copied, setCopied] = useState(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -39,17 +46,10 @@ export function useShareProfile() {
     [],
   );
 
-  async function share(profile: ShareableProfile, isOwnProfile: boolean) {
-    const link = profileLink(profile.id);
-    // The link goes in the message itself: Android ignores Share's separate
-    // `url`, so this is the one way it reaches every app.
-    const message = isOwnProfile
-      ? `Come find me on Oasis: @${profile.username}\n${link}`
-      : `Check out @${profile.username} on Oasis\n${link}`;
-
+  async function share(message: string, copyText: string = message) {
     if (Platform.OS === 'web' && typeof navigator.share !== 'function') {
       try {
-        await navigator.clipboard.writeText(link);
+        await navigator.clipboard.writeText(copyText);
         setCopied(true);
         if (copiedTimer.current) clearTimeout(copiedTimer.current);
         copiedTimer.current = setTimeout(() => setCopied(false), COPIED_FOR_MS);
@@ -67,4 +67,21 @@ export function useShareProfile() {
   }
 
   return { share, copied };
+}
+
+export function useShareProfile() {
+  const shareMessage = useShareMessage();
+
+  function share(profile: ShareableProfile, isOwnProfile: boolean) {
+    const link = profileLink(profile.id);
+    // The link goes in the message itself: Android ignores Share's separate
+    // `url`, so this is the one way it reaches every app. Copying takes just
+    // the link.
+    const message = isOwnProfile
+      ? `Come find me on Oasis: @${profile.username}\n${link}`
+      : `Check out @${profile.username} on Oasis\n${link}`;
+    return shareMessage.share(message, link);
+  }
+
+  return { share, copied: shareMessage.copied };
 }
