@@ -1,0 +1,19 @@
+# Netlify builds and publishes the web version of the app from master,
+# every time someone pushes. These settings take the place of the ones in
+# Netlify's dashboard, so they're the same for whoever looks.
+
+[build]
+  command = "npx expo export --platform web"
+  publish = "dist"
+
+# The web version is one page (app.json: "web": { "output": "single" }), and
+# the app works out which screen to show from the address. So every address
+# is sent to that page, the way Expo's guide says to for Netlify
+# (docs.expo.dev/guides/publishing-websites, "Configure redirects for
+# single-page applications"). Without this, refreshing on /profile or opening
+# a shared /user/<id> link shows Netlify's "Page not found". Real files, like
+# the app's scripts and images, are still served as they are.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
