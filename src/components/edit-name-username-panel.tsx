@@ -2,7 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, TextInput } from 'react-native';
 
 import { EditPanelSheet } from '@/components/edit-panel-sheet';
+import { textFieldStyles } from '@/components/text-field-styles';
 import { useCheckUsername } from '@/hooks/use-profiles';
+import { colors, spacing } from '@/theme';
 
 // Name is 1-40 characters. Username is 3-24 characters (a-z, 0-9, _, .),
 // stored lowercase, and checked for availability ~0.5s after the user stops
@@ -58,72 +60,49 @@ export function EditNameUsernamePanel({ visible, onClose, name, username, onChan
 
   return (
     <EditPanelSheet visible={visible} title="Name & username" onClose={onClose}>
-      <Text style={styles.label}>Name</Text>
+      <Text style={textFieldStyles.label}>Name</Text>
       <TextInput
-        style={styles.input}
+        style={[textFieldStyles.field, name.trim().length === 0 && textFieldStyles.invalid]}
         value={name}
         onChangeText={(text) => onChange(text.slice(0, 40), username)}
         placeholder="Your name"
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel="Name"
         maxLength={40}
       />
-      {name.trim().length === 0 && <Text style={styles.errorText}>Add your name</Text>}
+      {name.trim().length === 0 && <Text style={textFieldStyles.error}>Add your name</Text>}
 
-      <Text style={[styles.label, styles.secondLabel]}>Username</Text>
+      <Text style={[textFieldStyles.label, styles.secondLabel]}>Username</Text>
       <TextInput
-        style={[styles.input, (usernameFormatError || availability === 'taken') && styles.inputError]}
+        style={[textFieldStyles.field, (!!usernameFormatError || availability === 'taken') && textFieldStyles.invalid]}
         value={username}
         onChangeText={(text) => onChange(name, text.toLowerCase().slice(0, 24))}
         placeholder="username"
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel="Username"
         autoCapitalize="none"
         autoCorrect={false}
         maxLength={24}
       />
 
-      {usernameFormatError && <Text style={styles.errorText}>{usernameFormatError}</Text>}
-      {!usernameFormatError && availability === 'checking' && <Text style={styles.checkingText}>Checking…</Text>}
+      {!!usernameFormatError && <Text style={textFieldStyles.error}>{usernameFormatError}</Text>}
+      {!usernameFormatError && availability === 'checking' && <Text style={textFieldStyles.hint}>Checking…</Text>}
+      {/* Ink, not green: the design has no green, and the tick says it's good news. */}
       {!usernameFormatError && availability === 'available' && (
-        <Text style={styles.availableText}>✓ @{username} is available</Text>
+        <Text style={[textFieldStyles.hint, styles.available]}>✓ @{username} is available</Text>
       )}
       {!usernameFormatError && availability === 'taken' && (
-        <Text style={styles.errorText}>@{username} is taken. Try another.</Text>
+        <Text style={textFieldStyles.error}>@{username} is taken. Try another.</Text>
       )}
     </EditPanelSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  label: {
-    fontSize: 13,
-    color: '#888',
-    marginBottom: 4,
-  },
   secondLabel: {
-    marginTop: 16,
+    marginTop: spacing.lg,
   },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-  },
-  inputError: {
-    borderColor: '#e53e3e',
-  },
-  errorText: {
-    marginTop: 6,
-    color: '#e53e3e',
-    fontSize: 13,
-  },
-  checkingText: {
-    marginTop: 6,
-    color: '#888',
-    fontSize: 13,
-  },
-  availableText: {
-    marginTop: 6,
-    color: '#2f9e44',
-    fontSize: 13,
+  available: {
+    color: colors.text,
   },
 });

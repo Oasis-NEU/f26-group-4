@@ -4,11 +4,16 @@ import { Platform, Pressable, StyleSheet, Text, View, type GestureResponderEvent
 
 import { Avatar } from '@/components/avatar';
 import { EditPanelSheet } from '@/components/edit-panel-sheet';
+import { Button } from '@/components/ui';
+import { colors, radius, spacing, type } from '@/theme';
 
 // Profile photo panel: take a photo, choose from the library, or remove the
 // current one. When there's no photo, an "Initials color" row appears,
 // collapsed by default -- tapping "Change" expands 8 presets + a hue strip
 // and swaps the helper line for a "Done" link, matching the plan.
+//
+// Taking and choosing are the pale secondary buttons, full width; removing is
+// quieter pink-red words under them, so it's harder to hit by accident.
 //
 // NOTE: no slider library is installed, so "slide for any color" is a plain
 // touch-and-drag strip (View responder events, no new dependency) instead of
@@ -92,17 +97,15 @@ export function EditPhotoPanel({
         <Avatar name={name} username={username} uri={photoUrl} userId={userId} avatarHue={avatarHue} size={84} />
       </View>
 
-      <Pressable style={styles.optionRow} onPress={takePhoto}>
-        <Text style={styles.optionLabel}>Take a photo</Text>
-      </Pressable>
-      <Pressable style={styles.optionRow} onPress={chooseFromLibrary}>
-        <Text style={styles.optionLabel}>Choose from library</Text>
-      </Pressable>
-      {photoUrl && (
-        <Pressable style={styles.optionRow} onPress={removePhoto}>
-          <Text style={[styles.optionLabel, styles.removeLabel]}>Remove photo</Text>
-        </Pressable>
-      )}
+      <View style={styles.options}>
+        <Button label="Take a photo" variant="secondary" size="large" align="stretch" onPress={takePhoto} />
+        <Button label="Choose from library" variant="secondary" size="large" align="stretch" onPress={chooseFromLibrary} />
+        {!!photoUrl && (
+          <Pressable style={styles.removeButton} onPress={removePhoto} accessibilityRole="button">
+            <Text style={styles.removeLabel}>Remove photo</Text>
+          </Pressable>
+        )}
+      </View>
 
       {!!message && <Text style={styles.message}>{message}</Text>}
 
@@ -111,9 +114,11 @@ export function EditPhotoPanel({
           <View style={styles.colorSummaryRow}>
             <Avatar name={name} username={username} userId={userId} avatarHue={avatarHue} size={32} />
             <Text style={styles.colorSummaryLabel}>Initials color</Text>
-            <Pressable onPress={() => setIsColorExpanded((current) => !current)}>
-              <Text style={styles.changeLink}>{isColorExpanded ? 'Done' : 'Change'}</Text>
-            </Pressable>
+            <Button
+              label={isColorExpanded ? 'Done' : 'Change'}
+              variant="link"
+              onPress={() => setIsColorExpanded((current) => !current)}
+            />
           </View>
 
           {isColorExpanded ? (
@@ -123,6 +128,10 @@ export function EditPhotoPanel({
                   <Pressable
                     key={hue}
                     onPress={() => onChangeHue(hue)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Color ${hue}`}
+                    accessibilityState={{ selected: avatarHue === hue }}
+                    hitSlop={spacing.sm}
                     style={[
                       styles.preset,
                       { backgroundColor: `hsl(${hue}, 55%, 86%)` },
@@ -158,72 +167,82 @@ export function EditPhotoPanel({
 const styles = StyleSheet.create({
   previewRow: {
     alignItems: 'center',
-    marginBottom: 16,
+    marginBottom: spacing.lg,
   },
-  optionRow: {
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+  options: {
+    gap: spacing.sm,
   },
-  optionLabel: {
-    fontSize: 15,
+  removeButton: {
+    alignSelf: 'center',
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
   },
+  // There's no red in the design system; this is the darkened pink AuthInput
+  // already uses for errors.
   removeLabel: {
-    color: '#e53e3e',
+    fontSize: type.body,
+    fontWeight: '600',
+    color: colors.roseText,
   },
   message: {
-    marginTop: 8,
-    color: '#e53e3e',
-    fontSize: 13,
+    marginTop: spacing.sm,
+    fontSize: type.label,
+    color: colors.roseText,
   },
+  // The initials colour picker, on a white card of its own.
   colorSection: {
-    marginTop: 16,
+    marginTop: spacing.lg,
+    padding: spacing.lg,
+    borderRadius: radius.photoCard,
+    backgroundColor: colors.card,
   },
   colorSummaryRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: spacing.md,
   },
   colorSummaryLabel: {
     flex: 1,
-    fontSize: 14,
-  },
-  changeLink: {
-    color: '#2A9D8F',
+    fontSize: type.body,
     fontWeight: '600',
+    color: colors.text,
   },
   helperText: {
-    marginTop: 6,
-    fontSize: 12,
-    color: '#888',
+    marginTop: spacing.sm,
+    fontSize: type.label,
+    color: colors.textMuted,
   },
   colorExpanded: {
-    marginTop: 12,
-    gap: 8,
+    marginTop: spacing.md,
+    gap: spacing.sm,
   },
   presetRow: {
     flexDirection: 'row',
-    gap: 10,
+    flexWrap: 'wrap',
+    gap: spacing.md,
   },
+  // These circles show the avatar's own colours, which come from a hue per
+  // person (avatar.tsx) -- there are no theme tokens for them.
   preset: {
     width: 28,
     height: 28,
-    borderRadius: 14,
+    borderRadius: radius.round,
     borderWidth: 2,
     borderColor: 'transparent',
   },
   presetSelected: {
-    borderColor: '#333',
+    borderColor: colors.ink,
   },
   sliderLabel: {
-    fontSize: 12,
-    color: '#888',
-    marginTop: 4,
+    fontSize: type.small,
+    color: colors.textMuted,
+    marginTop: spacing.xs,
   },
   sliderTrack: {
     flexDirection: 'row',
     height: 24,
-    borderRadius: 12,
+    borderRadius: radius.round,
     overflow: 'hidden',
   },
   sliderSegment: {

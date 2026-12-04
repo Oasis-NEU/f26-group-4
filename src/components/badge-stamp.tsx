@@ -6,6 +6,10 @@ import { colors, radius, spacing, type } from '@/theme';
 // an icon in the middle. Reused on the Badges tab grid, the "you earned a
 // badge" pop-up, and the share card, so all three read as the same object.
 //
+// An earned stamp is white with an ink ring, so it stands off the warm
+// canvas like every other white thing in the design. A locked one has no
+// fill, so it sinks into the page, and a faded ring.
+//
 // `revealed` is for secret badges: false shows "?" instead of the icon, and
 // the caller is expected to swap it to true once (see BadgeCelebration's
 // flip). `locked` greys it out for badges you haven't reached yet.
@@ -34,6 +38,7 @@ export function BadgeStamp({ icon, level, locked = false, revealed = true, size 
       <View
         style={[
           styles.innerRing,
+          locked && styles.innerRingLocked,
           {
             top: ringInset,
             left: ringInset,
@@ -43,7 +48,7 @@ export function BadgeStamp({ icon, level, locked = false, revealed = true, size 
           },
         ]}
       >
-        <Text style={[styles.icon, { fontSize: size * 0.4 }]}>{revealed ? icon : '?'}</Text>
+        <Text style={[styles.icon, !revealed && styles.mystery, { fontSize: size * 0.4 }]}>{revealed ? icon : '?'}</Text>
       </View>
 
       {!!level && level > 1 && (
@@ -57,15 +62,15 @@ export function BadgeStamp({ icon, level, locked = false, revealed = true, size 
 
 const styles = StyleSheet.create({
   outer: {
-    backgroundColor: colors.fill,
+    backgroundColor: colors.card,
     borderWidth: 2,
     borderColor: colors.ink,
     alignItems: 'center',
     justifyContent: 'center',
   },
   outerLocked: {
-    backgroundColor: colors.background,
-    borderColor: colors.line,
+    backgroundColor: 'transparent',
+    borderColor: colors.hairline,
     opacity: 0.6,
   },
   tilted: {
@@ -79,8 +84,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  innerRingLocked: {
+    borderColor: colors.textMuted,
+  },
   icon: {
     textAlign: 'center',
+  },
+  mystery: {
+    fontWeight: '800',
+    color: colors.textMuted,
   },
   levelTag: {
     position: 'absolute',
@@ -91,8 +103,8 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   levelText: {
-    color: colors.background,
-    fontSize: type.small - 2,
+    color: colors.textOnDark,
+    fontSize: type.tiny,
     fontWeight: '700',
   },
 });

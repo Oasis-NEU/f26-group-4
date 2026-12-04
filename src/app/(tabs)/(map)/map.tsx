@@ -21,8 +21,10 @@ import { useFilterOptions, usePlaces } from '@/hooks/use-places';
 import { useReviewsByUser } from '@/hooks/use-reviews';
 import { useUserId } from '@/hooks/use-session';
 import { useUserLocation } from '@/hooks/use-user-location';
+import { countryBounds, countryNamed, countryStartingWith, withThe } from '@/lib/countries';
+import { cameraForBounds } from '@/lib/map-camera';
 import { areaFocus, cardsAround, focusAfterBack, NO_FOCUS, sameCards, shownFocus, type Focus } from '@/lib/map-focus';
-import { cameraToFit, coordinatesOf, distanceMeters, type MapRegion } from '@/lib/map-geo';
+import { cameraToFit, coordinatesOf, distanceMeters, type MapCamera, type MapRegion } from '@/lib/map-geo';
 import { EASE_OUT } from '@/lib/motion';
 import { hasFriendPost, placesInSearchedCountry } from '@/lib/place-search';
 import type { Place } from '@/types/place';
@@ -113,6 +115,8 @@ export default function MapScreen() {
 
   // How much of the map the floating controls cover, so the map can keep places clear of them.
   const [topChromeHeight, setTopChromeHeight] = useState(insets.top + 110);
+  // The map's own size, for fitting a searched country into what's left of it.
+  const [mapSize, setMapSize] = useState<{ width: number; height: number } | null>(null);
   const [cardsHeight, setCardsHeight] = useState(CARDS_HEIGHT_GUESS);
   const [previewHeight, setPreviewHeight] = useState(PLACE_SHEET_HEIGHT_GUESS);
 
@@ -153,15 +157,45 @@ export default function MapScreen() {
     };
   }
 
-  // Where a search wants the map: a typed country fits its places, anything
-  // else goes to the first match, and no search (or no match) shows the whole world.
-  const searching = search.trim() !== '';
-  const countryCamera =
-    searching && searchedCountryPlaces
-      ? cameraToFit(searchedCountryPlaces.flatMap((place) => coordinatesOf(place) ?? []))
-      : null;
-  const firstMatch = searching ? (places.map(coordinatesOf).find((at) => at !== null) ?? null) : null;
-  const searchCamera = countryCamera ?? (firstMatch ? { ...firstMatch, zoom: SEARCH_ZOOM } : WORLD_CAMERA);
+  // Where a search wants the map, and the country it went to if that country
+  // has no places yet (for the note under the search). In this order:
+  //   1. a country with places: fit its places
+  //   2. a country's full name, places or not: the whole country
+  //   3. any other search: the first place it matches
+  //   4. the start of a country's name, when no place matches ("per" -> Peru)
+  //   5. no search: the whole world
+  // Full names come before place matches, so "Peru" shows Peru, not a cafe
+  // called Peru. A country is fitted into the part of the map the search and
+  // the buttons leave showing once the keyboard is put away.
+  const searchView = useMemo((): { camera: MapCamera; emptyCountry?: string } => {
+    const text = search.trim();
+    if (!text) return { camera: WORLD_CAMERA };
+
+    const countryCamera =
+      searchedCountryPlaces && cameraToFit(searchedCountryPlaces.flatMap((place) => coordinatesOf(place) ?? []));
+    if (countryCamera) return { camera: countryCamera };
+
+    const toCountry = (name: string) => {
+      const bounds = countryBounds(name);
+      if (!bounds || !mapSize) return null;
+      const viewport = {
+        width: mapSize.width,
+        height: Math.max(1, mapSize.height - topChromeHeight - spacing.md - FLOATING_ROW),
+      };
+      return { camera: cameraForBounds(bounds, viewport), emptyCountry: name };
+    };
+
+    const named = countryNamed(text);
+    const namedView = named ? toCountry(named.name) : null;
+    if (namedView) return namedView;
+
+    const firstMatch = places.map(coordinatesOf).find((at) => at !== null);
+    if (firstMatch) return { camera: { ...firstMatch, zoom: SEARCH_ZOOM } };
+
+    const partial = countryStartingWith(text);
+    return (partial ? toCountry(partial.name) : null) ?? { camera: WORLD_CAMERA };
+  }, [search, searchedCountryPlaces, places, mapSize, topChromeHeight]);
+  const searchCamera = searchView.camera;
 
   // A search that finds somewhere new is a fresh start: nothing focused, and
   // nothing to go Back to.
@@ -264,7 +298,12 @@ export default function MapScreen() {
   const canGoBack = trail.canGoBack || focus.kind !== 'none';
 
   return (
-    <View ref={mapAreaRef} style={styles.screen} collapsable={false}>
+    <View
+      ref={mapAreaRef}
+      style={styles.screen}
+      collapsable={false}
+      onLayout={(event) => setMapSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}
+    >
       {/* The map shows right away; pins are added when they arrive */}
       <PlacesMap
         ref={mapRef}
@@ -274,7 +313,12 @@ export default function MapScreen() {
         focused={showingPreview}
         onPressPlace={focusPlace}
         onPressGroup={focusGroup}
-        onPressMap={() => setFocus(NO_FOCUS)}
+        // Tapping the map closes the cards or the preview, and puts the
+        // keyboard away: tapping off the search is how you change your mind.
+        onPressMap={() => {
+          Keyboard.dismiss();
+          setFocus(NO_FOCUS);
+        }}
         onViewDetails={openDetails}
         onRegionSettled={mapSettled}
         insets={insetsFor(shown.kind)}
@@ -291,7 +335,7 @@ export default function MapScreen() {
           floating
           query={query}
           onChangeQuery={setQuery}
-          placeholder="Search places or cities"
+          placeholder="Search places or countries"
           placeTypes={placeTypes}
           suitedFor={suitedFor}
           onChangePlaceTypes={setPlaceTypes}
@@ -329,7 +373,9 @@ export default function MapScreen() {
 
         {!placesQuery.isPending && places.length === 0 && (
           <View style={styles.banner}>
-            <Text style={styles.bannerText}>No places match</Text>
+            <Text style={styles.bannerText}>
+              {searchView.emptyCountry ? `No places in ${withThe(searchView.emptyCountry)} yet` : 'No places match'}
+            </Text>
           </View>
         )}
       </Animated.View>
@@ -409,7 +455,7 @@ const styles = StyleSheet.create({
   },
   bannerText: {
     fontSize: type.label,
-    fontWeight: '600',
+    fontWeight: '500',
     color: colors.text,
   },
   floating: {

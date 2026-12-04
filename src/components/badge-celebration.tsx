@@ -100,6 +100,7 @@ export function BadgeCelebrationHost() {
       primaryLabel={remaining > 1 ? 'Next' : 'Nice!'}
       onPrimaryPress={dismiss}
       shareable
+      ownerId={userId}
       onSeeAllPress={seeAllBadges}
     />
   );

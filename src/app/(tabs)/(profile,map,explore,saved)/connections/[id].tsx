@@ -3,19 +3,20 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
-import { Icon } from '@/components/ui';
+import { FilterPill, Icon } from '@/components/ui';
 import { useFollowerIds, useFollowingIds } from '@/hooks/use-follows';
 import { useProfilesByIds } from '@/hooks/use-profiles';
 import { useUserId } from '@/hooks/use-session';
 import { colors, spacing, type } from '@/theme';
 import type { Profile } from '@/types/profile';
 
-// Someone's followers/following, toggled with a pill tab bar, from either
-// your own profile or someone else's -- opened from ProfileStats' Followers
-// and Following numbers. Rows are the same avatar+username row as everywhere
-// else in the app (FriendSuggestion, the follow-requests inbox); tapping one
-// pushes to /user/[id], which already sends you to /profile by itself when
-// that id turns out to be your own.
+// Someone's followers/following, toggled with two filter pills (white when
+// off, black when on), from either your own profile or someone else's --
+// opened from ProfileStats' Followers and Following numbers. Rows are the
+// same avatar+username row as everywhere else in the app (FriendSuggestion,
+// the follow-requests inbox), sitting on the canvas with no lines between
+// them; tapping one pushes to /user/[id], which already sends you to /profile
+// by itself when that id turns out to be your own.
 
 type ListKind = 'followers' | 'following';
 
@@ -69,19 +70,25 @@ export default function ConnectionsPage() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: activeTab === 'followers' ? 'Followers' : 'Following', headerLeft: backButton }} />
+      <Stack.Screen
+        options={{
+          title: activeTab === 'followers' ? 'Followers' : 'Following',
+          headerLeft: backButton,
+          // The header takes the page's warm colour, with no line under it.
+          headerStyle: { backgroundColor: colors.canvas },
+          headerShadowVisible: false,
+        }}
+      />
 
-      <View style={styles.tabBar}>
+      <View style={styles.tabPills}>
         {(['followers', 'following'] as const).map((kind) => (
-          <Pressable
+          <FilterPill
             key={kind}
+            label={kind === 'followers' ? 'Followers' : 'Following'}
+            surface
+            selected={activeTab === kind}
             onPress={() => setActiveTab(kind)}
-            style={[styles.tabButton, activeTab === kind && styles.tabButtonActive]}
-          >
-            <Text style={[styles.tabLabel, activeTab === kind && styles.tabLabelActive]}>
-              {kind === 'followers' ? 'Followers' : 'Following'}
-            </Text>
-          </Pressable>
+          />
         ))}
       </View>
 
@@ -97,12 +104,22 @@ export default function ConnectionsPage() {
           )
         }
         renderItem={({ item }) => (
-          <Pressable style={styles.row} onPress={() => openProfile(item.id)}>
+          <Pressable
+            style={({ pressed }) => [styles.row, pressed && styles.rowPressed]}
+            onPress={() => openProfile(item.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name}'s profile`}
+          >
             <Avatar name={item.name} username={item.username} uri={item.profilePicture} userId={item.id} avatarHue={item.avatarHue} size={44} />
             <View style={styles.rowText}>
-              <Text style={styles.name}>{item.name}</Text>
-              <Text style={styles.username}>@{item.username}</Text>
+              <Text style={styles.name} numberOfLines={1}>
+                {item.name}
+              </Text>
+              <Text style={styles.username} numberOfLines={1}>
+                @{item.username}
+              </Text>
             </View>
+            <Icon name="forward" size={18} color={colors.textMuted} />
           </Pressable>
         )}
       />
@@ -113,56 +130,46 @@ export default function ConnectionsPage() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.canvas,
   },
-  tabBar: {
+  tabPills: {
     flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-  },
-  tabButton: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabButtonActive: {
-    borderBottomColor: colors.ink,
-  },
-  tabLabel: {
-    color: colors.textMuted,
-    fontWeight: '600',
-  },
-  tabLabelActive: {
-    color: colors.text,
+    gap: spacing.sm,
+    paddingHorizontal: spacing.page,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.md,
   },
   list: {
-    padding: spacing.lg,
+    paddingHorizontal: spacing.page,
+    paddingBottom: spacing.xl,
   },
   empty: {
+    fontSize: type.body,
     color: colors.textMuted,
     textAlign: 'center',
     paddingVertical: spacing.xl,
   },
+  // No lines between people: 12pt above and below each row keeps them apart
+  // (docs/design/components.md#place-row).
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
+    paddingVertical: spacing.md,
+  },
+  rowPressed: {
+    opacity: 0.7,
   },
   rowText: {
     flex: 1,
   },
   name: {
     fontSize: type.body,
-    fontWeight: '600',
+    fontWeight: '700',
     color: colors.text,
   },
   username: {
-    fontSize: type.small,
+    fontSize: type.label,
     color: colors.textMuted,
   },
 });

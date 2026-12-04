@@ -1,13 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { ConfirmModal } from '@/components/confirm-modal';
 import { OptionPills } from '@/components/option-pills';
-import { SettingsRow } from '@/components/settings-row';
+import { SettingsPage, SettingsPills, SettingsSection } from '@/components/settings-page';
+import { SettingsGroup, SettingsRow } from '@/components/settings-row';
 import { SharingToggles } from '@/components/sharing-toggles';
+import { Switch } from '@/components/ui';
 import { useFollowRequests } from '@/hooks/use-follows';
 import { useSettings, useUpdateSettings } from '@/hooks/use-settings';
+import { colors, type } from '@/theme';
 import { formatStatusText, trimStatus } from '@/utils/status-text';
 import type { Audience, Settings } from '@/types/settings';
 import type { TravelStatus } from '@/types/profile';
@@ -70,108 +73,117 @@ export default function PrivacyScreen() {
   const isFriendsOnly = settings.accountType === 'friendsOnly';
   const friendsOnlySubtitle = isFriendsOnly
     ? pendingRequestCount > 0
-      ? `On. ${pendingRequestCount} request${pendingRequestCount === 1 ? '' : 's'} waiting in the 📥 inbox on your profile.`
+      ? `On. ${pendingRequestCount} request${pendingRequestCount === 1 ? '' : 's'} waiting in the inbox on your profile.`
       : 'On. No requests waiting.'
     : 'Anyone can follow you without asking.';
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.sectionLabel}>ACCOUNT TYPE</Text>
-      <View style={styles.card}>
-        <SettingsRow
-          title="Friends-only account"
-          subtitle={friendsOnlySubtitle}
-          right={
-            <Switch value={isFriendsOnly} onValueChange={() => setConfirmAction(isFriendsOnly ? 'turnOff' : 'turnOn')} />
-          }
-        />
-      </View>
+    <SettingsPage title="Privacy">
+      <SettingsSection title="Account type">
+        <SettingsGroup>
+          <SettingsRow
+            title="Friends-only account"
+            subtitle={friendsOnlySubtitle}
+            right={
+              <Switch
+                value={isFriendsOnly}
+                accessibilityLabel="Friends-only account"
+                onValueChange={() => setConfirmAction(isFriendsOnly ? 'turnOff' : 'turnOn')}
+              />
+            }
+          />
+        </SettingsGroup>
+      </SettingsSection>
 
-      <Text style={styles.sectionLabel}>YOUR STATUS</Text>
-      <View style={styles.card}>
-        <View style={styles.pillSection}>
-          <Text style={styles.pillLabel}>Close friends see</Text>
+      <SettingsSection title="Your status">
+        <SettingsPills
+          label="Close friends see"
+          hint={`e.g. ${formatStatusText(trimStatus(EXAMPLE_STATUS, settings.defaultStatusSharing.closeFriends)) ?? 'Nothing'}`}
+        >
           <SharingToggles
             value={settings.defaultStatusSharing.closeFriends}
             onChange={(value) => patch({ defaultStatusSharing: { ...settings.defaultStatusSharing, closeFriends: value } })}
           />
-          <Text style={styles.example}>
-            e.g. {formatStatusText(trimStatus(EXAMPLE_STATUS, settings.defaultStatusSharing.closeFriends)) ?? 'Nothing'}
-          </Text>
-        </View>
+        </SettingsPills>
 
-        <View style={[styles.pillSection, styles.pillSectionLast]}>
-          <Text style={styles.pillLabel}>Everyone else sees</Text>
+        <SettingsPills
+          label="Everyone else sees"
+          hint={`e.g. ${formatStatusText(trimStatus(EXAMPLE_STATUS, settings.defaultStatusSharing.everyone)) ?? 'Nothing'}`}
+        >
           <SharingToggles
             value={settings.defaultStatusSharing.everyone}
             onChange={(value) => patch({ defaultStatusSharing: { ...settings.defaultStatusSharing, everyone: value } })}
           />
-          <Text style={styles.example}>
-            e.g. {formatStatusText(trimStatus(EXAMPLE_STATUS, settings.defaultStatusSharing.everyone)) ?? 'Nothing'}
-          </Text>
-        </View>
+        </SettingsPills>
 
-        <View style={styles.divider} />
-        <SettingsRow
-          title="Close friends"
-          subtitle={`${settings.closeFriendIds.length} ${settings.closeFriendIds.length === 1 ? 'person' : 'people'}`}
-          onPress={() => router.push('/settings/close-friends')}
-        />
-      </View>
+        <SettingsGroup>
+          <SettingsRow
+            title="Close friends"
+            subtitle={`${settings.closeFriendIds.length} ${settings.closeFriendIds.length === 1 ? 'person' : 'people'}`}
+            onPress={() => router.push('/settings/close-friends')}
+          />
+        </SettingsGroup>
+      </SettingsSection>
 
-      <Text style={styles.sectionLabel}>YOUR PROFILE</Text>
-      <View style={styles.card}>
-        <View style={styles.pillSection}>
-          <Text style={styles.pillLabel}>Who can see your Map tab</Text>
+      <SettingsSection title="Your profile">
+        <SettingsPills label="Who can see your Map tab">
           <OptionPills options={MAP_OPTIONS} selected={settings.mapVisibility} onSelect={(value) => patch({ mapVisibility: value })} />
-        </View>
-        <View style={styles.pillSection}>
-          <Text style={styles.pillLabel}>&quot;Lives in&quot; shows</Text>
+        </SettingsPills>
+        <SettingsPills label={'"Lives in" shows'}>
           <OptionPills options={HOME_OPTIONS} selected={settings.homeVisibility} onSelect={(value) => patch({ homeVisibility: value })} />
-        </View>
-        <View style={styles.pillSection}>
-          <Text style={styles.pillLabel}>Who can see your followers & following</Text>
+        </SettingsPills>
+        <SettingsPills label="Who can see your followers & following">
           <OptionPills
             options={FOLLOW_LIST_OPTIONS}
             selected={settings.followListsVisibility}
             onSelect={(value) => patch({ followListsVisibility: value })}
           />
-        </View>
-        <View style={[styles.pillSection, styles.pillSectionLast]}>
-          <Text style={styles.pillLabel}>New collections start as</Text>
+        </SettingsPills>
+        <SettingsPills label="New collections start as">
           <OptionPills
             options={COLLECTION_OPTIONS}
             selected={settings.newCollectionsPrivate ? 'private' : 'public'}
             onSelect={(value) => patch({ newCollectionsPrivate: value === 'private' })}
           />
-        </View>
-      </View>
+        </SettingsPills>
+      </SettingsSection>
 
-      <Text style={styles.sectionLabel}>FINDING YOU</Text>
-      <View style={styles.card}>
-        <SettingsRow
-          title="Show me in Suggested friends"
-          right={<Switch value={settings.showInSuggestions} onValueChange={(value) => patch({ showInSuggestions: value })} />}
-        />
-        <View style={styles.divider} />
-        <SettingsRow
-          title="Let people find me by email or phone"
-          right={<Switch value={settings.findableByContact} onValueChange={(value) => patch({ findableByContact: value })} />}
-        />
-        <View style={styles.divider} />
-        <SettingsRow
-          title="Blocked accounts"
-          subtitle={`${settings.blockedIds.length} blocked`}
-          onPress={() => router.push('/settings/blocked')}
-        />
-      </View>
+      <SettingsSection title="Finding you">
+        <SettingsGroup>
+          <SettingsRow
+            title="Show me in Suggested friends"
+            right={
+              <Switch
+                value={settings.showInSuggestions}
+                accessibilityLabel="Show me in Suggested friends"
+                onValueChange={(value) => patch({ showInSuggestions: value })}
+              />
+            }
+          />
+          <SettingsRow
+            title="Let people find me by email or phone"
+            right={
+              <Switch
+                value={settings.findableByContact}
+                accessibilityLabel="Let people find me by email or phone"
+                onValueChange={(value) => patch({ findableByContact: value })}
+              />
+            }
+          />
+          <SettingsRow
+            title="Blocked accounts"
+            subtitle={`${settings.blockedIds.length} blocked`}
+            onPress={() => router.push('/settings/blocked')}
+          />
+        </SettingsGroup>
+      </SettingsSection>
 
       {updateSettings.isError && <Text style={styles.error}>Couldn&apos;t save. Try again.</Text>}
 
       <ConfirmModal
         visible={confirmAction === 'turnOn'}
         title="Make your account friends-only?"
-        message="New followers will need your OK. Their requests go to the 📥 inbox on your profile. People who already follow you stay."
+        message="New followers will need your OK. Their requests go to the inbox on your profile. People who already follow you stay."
         confirmLabel="Turn on"
         onConfirm={confirmTurnOn}
         onCancel={() => setConfirmAction(null)}
@@ -189,56 +201,16 @@ export default function PrivacyScreen() {
         onConfirm={confirmTurnOff}
         onCancel={() => setConfirmAction(null)}
       />
-    </ScrollView>
+    </SettingsPage>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#888',
-    marginTop: 16,
-    marginBottom: 6,
-    marginLeft: 4,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#f0f0f0',
-    marginLeft: 16,
-  },
-  pillSection: {
-    padding: 16,
-    gap: 8,
-  },
-  pillSectionLast: {
-    paddingBottom: 16,
-  },
-  pillLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  example: {
-    fontSize: 12,
-    color: '#888',
-  },
+  // There's no red in the design system; this is the darkened pink AuthInput
+  // already uses for errors.
   error: {
-    marginTop: 12,
-    color: '#e53e3e',
-    fontSize: 13,
+    color: colors.roseText,
+    fontSize: type.label,
     textAlign: 'center',
   },
 });

@@ -3,8 +3,10 @@ import { Keyboard, FlatList, Pressable, StyleSheet, Text, TextInput, View } from
 
 import { OnboardingDropdown } from '@/components/onboarding-dropdown';
 import { COUNTRIES } from '@/lib/countries';
-import { colors, radius, spacing, type } from '@/theme';
+import { colors, spacing, type } from '@/theme';
 import { EditPanelSheet } from '@/components/edit-panel-sheet';
+import { textFieldStyles } from '@/components/text-field-styles';
+import { Button, Icon, SearchField } from '@/components/ui';
 import { useAddProfileCity, useCitySearch } from '@/hooks/use-cities';
 import type { ProfileCity } from '@/services/profile-cities';
 
@@ -14,6 +16,10 @@ import type { ProfileCity } from '@/services/profile-cities';
 // name that isn't in the list shows a Country field to add it -- the same
 // thing that already happens behind the scenes when someone posts a review in
 // a city the app doesn't know yet (see addProfileCity).
+//
+// The search box is the shared SearchField, the switch between searching and
+// adding is a pale secondary button, the cities are plain rows with a black
+// tick on the one that's picked, and Add is the black main button.
 
 type EditCityPanelProps = {
   visible: boolean;
@@ -71,50 +77,45 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
       onClose={closePanel}
       showDone={false}
       headerContent={
-        <View>
-          <TextInput
-            style={styles.search}
-            accessibilityLabel="Search destinations"
-            placeholder="Search for a city"
+        <View style={styles.headerContent}>
+          {/* 'words', because a city that isn't listed gets added under
+              exactly what was typed here. Search dismisses the keyboard. */}
+          <SearchField
             value={query}
             onChangeText={(text) => {
               setQuery(text);
               setIsAdding(false);
               addCity.reset();
             }}
+            placeholder="Search for a city"
             autoCapitalize="words"
-            autoCorrect={false}
-            returnKeyType="done"
-            submitBehavior="blurAndSubmit"
-            onSubmitEditing={Keyboard.dismiss}
+            onSubmit={Keyboard.dismiss}
           />
           {isAdding && (
-            <Pressable
-              accessibilityRole="button"
-              style={styles.addAction}
+            <Button
+              label="← Back to destinations"
+              variant="secondary"
+              size="large"
               onPress={() => {
                 setIsAdding(false);
                 setQuery('');
                 addCity.reset();
                 Keyboard.dismiss();
               }}
-            >
-              <Text style={styles.addActionText}>← Back to destinations</Text>
-            </Pressable>
+            />
           )}
           {!isAdding && (
-            <Pressable
-              accessibilityRole="button"
-              style={styles.addAction}
+            <Button
+              label={`+ ${addLabel}`}
+              variant="secondary"
+              size="large"
               onPress={() => {
                 setCityName(query.trim());
                 setIsAdding(true);
                 addCity.reset();
                 Keyboard.dismiss();
               }}
-            >
-              <Text style={styles.addActionText}>+ {addLabel}</Text>
-            </Pressable>
+            />
           )}
         </View>
       }
@@ -136,10 +137,16 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
             )
           }
           renderItem={({ item }) => (
-            <Pressable style={styles.row} onPress={() => selectCity(item)}>
+            <Pressable
+              style={styles.row}
+              onPress={() => selectCity(item)}
+              accessibilityRole="button"
+              accessibilityLabel={`${item.name}, ${item.country}`}
+              accessibilityState={{ selected: item.id === selectedCityId }}
+            >
               <Text style={styles.cityName}>{item.name}</Text>
               <Text style={styles.cityCountry}>{item.country}</Text>
-              {item.id === selectedCityId && <Text style={styles.selectedMark}>✓</Text>}
+              {item.id === selectedCityId && <Icon name="check" size={18} color={colors.text} />}
             </Pressable>
           )}
         />
@@ -150,9 +157,10 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
         <View style={styles.addSection}>
           <Text style={styles.addLabel}>Enter the full city name and choose its country.</Text>
           <TextInput
-            style={styles.countryInput}
+            style={textFieldStyles.field}
             accessibilityLabel="City name"
             placeholder="City name"
+            placeholderTextColor={colors.textMuted}
             value={cityName}
             onChangeText={(text) => {
               setCityName(text);
@@ -173,15 +181,13 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
               addCity.reset();
             }}
           />
-          <Pressable
-            style={[styles.addButton, !canAdd && styles.addButtonDisabled]}
+          <Button
+            label={addCity.isPending ? 'Adding…' : addLabel}
+            size="large"
+            align="stretch"
             onPress={handleAdd}
             disabled={!canAdd || addCity.isPending}
-          >
-            <Text style={[styles.addButtonText, !canAdd && styles.addButtonTextDisabled]}>
-              {addCity.isPending ? 'Adding…' : addLabel}
-            </Text>
-          </Pressable>
+          />
           {addCity.isError && <Text style={styles.error}>Couldn’t add that trip. Your entries are still here. Please try again.</Text>}
         </View>
       )}
@@ -190,95 +196,47 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
 }
 
 const styles = StyleSheet.create({
-  addAction: {
-    alignSelf: 'flex-start',
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: spacing.md,
+  headerContent: {
+    gap: spacing.sm,
     marginBottom: spacing.sm,
-    backgroundColor: colors.fill,
-    borderRadius: radius.round,
   },
-  addActionText: {
-    color: colors.link,
-    fontSize: type.body,
-    fontWeight: '600',
-  },
-  search: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-    marginBottom: 12,
-  },
+  // No lines between cities: 12pt above and below each row keeps them apart.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-    gap: 8,
+    minHeight: 44,
+    paddingVertical: spacing.md,
+    gap: spacing.sm,
   },
   cityName: {
-    fontSize: 15,
+    fontSize: type.body,
     fontWeight: '600',
+    color: colors.text,
   },
   cityCountry: {
     flex: 1,
-    fontSize: 13,
-    color: '#888',
-  },
-  selectedMark: {
-    color: '#2A9D8F',
-    fontWeight: '700',
+    fontSize: type.label,
+    color: colors.textMuted,
   },
   empty: {
-    color: 'gray',
+    fontSize: type.body,
+    color: colors.textMuted,
     textAlign: 'center',
-    paddingVertical: 24,
+    paddingVertical: spacing.xl,
   },
   addSection: {
-    marginTop: 16,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#f0f0f0',
-    gap: 8,
+    marginTop: spacing.sm,
+    gap: spacing.sm,
   },
   addLabel: {
-    fontSize: 13,
-    color: '#888',
+    fontSize: type.label,
+    color: colors.textMuted,
   },
-  countryInput: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
-  },
-  addButton: {
-    paddingVertical: 12,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#2A9D8F',
-    borderStyle: 'dashed',
-    alignItems: 'center',
-  },
-  addButtonDisabled: {
-    borderColor: '#ccc',
-  },
-  addButtonText: {
-    color: '#2A9D8F',
-    fontWeight: '600',
-  },
-  addButtonTextDisabled: {
-    color: '#ccc',
-  },
+  // There's no red in the design system; this is the darkened pink AuthInput
+  // already uses for errors.
   error: {
-    color: '#e53e3e',
-    fontSize: 13,
+    color: colors.roseText,
+    fontSize: type.label,
     textAlign: 'center',
   },
 });

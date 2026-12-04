@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EditPanelSheet } from '@/components/edit-panel-sheet';
+import { Button, SearchField, SectionHeading } from '@/components/ui';
 import {
   useAddInterest,
   useInterestsByIds,
@@ -9,13 +10,20 @@ import {
   useSearchInterests,
   useSuggestedInterests,
 } from '@/hooks/use-interests';
+import { borderWidth, colors, radius, spacing, type } from '@/theme';
 import type { Interest } from '@/types/interest';
+import { getTagEmoji } from '@/utils/tag-emoji';
+
+// The interest chips look like filter pills (docs/design/components.md
+// #filter-pills): white with a hairline when off, black when picked, emoji
+// first. They're drawn here rather than with FilterPill because each one can
+// also carry a little "New" or a popularity count after the name.
 
 const NO_INTERESTS: Interest[] = [];
 
 const MAX_INTERESTS = 6;
 // An interest only counts as "popular" once ~5 people have picked it; below
-// that, it's still shown (e.g. your own new one), just marked NEW.
+// that, it's still shown (e.g. your own new one), just marked New.
 const POPULAR_THRESHOLD = 5;
 
 type EditInterestsPanelProps = {
@@ -83,16 +91,25 @@ export function EditInterestsPanel({ visible, onClose, userId, selectedIds, onCh
 
   function renderChip(interest: Interest, isNew: boolean) {
     const isSelected = selectedIds.includes(interest.id);
+    const emoji = getTagEmoji(interest.name);
+    const showCount = interest.isStarter === false && interest.userCount >= POPULAR_THRESHOLD;
     return (
       <Pressable
         key={interest.id}
         style={[styles.chip, isSelected && styles.chipSelected]}
         onPress={() => toggle(interest)}
+        accessibilityRole="button"
+        accessibilityState={{ selected: isSelected }}
       >
-        <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>{interest.name}</Text>
-        {isNew && <Text style={styles.newBadge}>NEW</Text>}
-        {interest.isStarter === false && interest.userCount >= POPULAR_THRESHOLD && (
-          <Text style={styles.countText}>{interest.userCount >= 1000 ? `${Math.round(interest.userCount / 100) / 10}k` : interest.userCount}</Text>
+        <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
+          {emoji ? `${emoji} ` : ''}
+          {interest.name}
+        </Text>
+        {isNew && <Text style={[styles.chipExtra, isSelected && styles.chipExtraSelected]}>New</Text>}
+        {showCount && (
+          <Text style={[styles.chipExtra, isSelected && styles.chipExtraSelected]}>
+            {interest.userCount >= 1000 ? `${Math.round(interest.userCount / 100) / 10}k` : interest.userCount}
+          </Text>
         )}
       </Pressable>
     );
@@ -108,14 +125,13 @@ export function EditInterestsPanel({ visible, onClose, userId, selectedIds, onCh
         <View style={styles.chipRow}>{selectedInterests.map((interest) => renderChip(interest, false))}</View>
       )}
 
-      <TextInput
-        style={styles.search}
-        placeholder="Find or add an interest"
+      <SearchField
         value={query}
         onChangeText={(text) => {
           setQuery(text);
           setError('');
         }}
+        placeholder="Find or add an interest"
       />
       <Text style={styles.searchCounter}>{query.length}/24</Text>
 
@@ -124,26 +140,24 @@ export function EditInterestsPanel({ visible, onClose, userId, selectedIds, onCh
       {query.length > 0 && (
         <View style={styles.chipRow}>
           {searchResults.filter((interest) => !selectedIds.includes(interest.id)).map((interest) => renderChip(interest, interest.createdBy === userId))}
-          {showAddButton && (
-            <Pressable style={styles.addButton} onPress={handleAddNew}>
-              <Text style={styles.addButtonText}>+ Add &quot;{query.trim()}&quot;</Text>
-            </Pressable>
-          )}
+          {showAddButton && <Button label={`+ Add "${query.trim()}"`} variant="secondary" onPress={handleAddNew} />}
         </View>
       )}
 
       {suggested.length > 0 && (
-        <>
-          <Text style={styles.sectionLabel}>From your posts</Text>
+        <View style={styles.section}>
+          <SectionHeading>From your posts</SectionHeading>
           <View style={styles.chipRow}>
             {suggested.filter((interest) => !selectedIds.includes(interest.id)).map((interest) => renderChip(interest, false))}
           </View>
-        </>
+        </View>
       )}
 
-      <Text style={styles.sectionLabel}>Popular on the app</Text>
-      <View style={styles.chipRow}>
-        {popular.filter((interest) => !selectedIds.includes(interest.id)).map((interest) => renderChip(interest, false))}
+      <View style={styles.section}>
+        <SectionHeading>Popular on the app</SectionHeading>
+        <View style={styles.chipRow}>
+          {popular.filter((interest) => !selectedIds.includes(interest.id)).map((interest) => renderChip(interest, false))}
+        </View>
       </View>
     </EditPanelSheet>
   );
@@ -151,82 +165,66 @@ export function EditInterestsPanel({ visible, onClose, userId, selectedIds, onCh
 
 const styles = StyleSheet.create({
   counter: {
-    fontSize: 13,
-    color: '#888',
-    marginBottom: 8,
+    fontSize: type.label,
+    color: colors.textMuted,
+    marginBottom: spacing.sm,
   },
+  // Pills sit 8pt apart and wrap (docs/design/README.md, rule 10).
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
-    marginBottom: 12,
+    gap: spacing.sm,
+    marginBottom: spacing.md,
   },
+  // FilterPill's own measurements: 34pt tall, 14pt either side.
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    backgroundColor: '#eee',
+    gap: spacing.xs,
+    minHeight: 34,
+    paddingHorizontal: 14,
+    borderRadius: radius.round,
+    backgroundColor: colors.card,
+    borderWidth: borderWidth.hairline,
+    borderColor: colors.hairline,
   },
   chipSelected: {
-    backgroundColor: '#2A9D8F',
+    backgroundColor: colors.ink,
+    borderColor: colors.ink,
   },
   chipText: {
-    fontSize: 13,
+    fontSize: type.label,
+    fontWeight: '500',
+    color: colors.text,
   },
   chipTextSelected: {
-    color: '#fff',
     fontWeight: '600',
+    color: colors.textOnDark,
   },
-  newBadge: {
-    fontSize: 9,
-    fontWeight: '700',
-    color: '#e67700',
+  chipExtra: {
+    fontSize: type.tiny,
+    color: colors.textMuted,
   },
-  countText: {
-    fontSize: 11,
-    color: '#888',
-  },
-  search: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 15,
+  // Grey on black is hard to read, so it goes see-through white instead.
+  chipExtraSelected: {
+    color: colors.textOnPhotoMuted,
   },
   searchCounter: {
     alignSelf: 'flex-end',
-    fontSize: 11,
-    color: '#888',
-    marginTop: 2,
-    marginBottom: 8,
+    fontSize: type.tiny,
+    color: colors.textMuted,
+    marginTop: spacing.xs,
+    marginBottom: spacing.sm,
   },
+  // There's no red in the design system; this is the darkened pink AuthInput
+  // already uses for errors.
   error: {
-    color: '#e53e3e',
-    fontSize: 13,
-    marginBottom: 8,
+    color: colors.roseText,
+    fontSize: type.label,
+    marginBottom: spacing.sm,
   },
-  addButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#2A9D8F',
-    borderStyle: 'dashed',
-  },
-  addButtonText: {
-    fontSize: 13,
-    color: '#2A9D8F',
-    fontWeight: '600',
-  },
-  sectionLabel: {
-    fontSize: 13,
-    fontWeight: 'bold',
-    color: '#555',
-    marginTop: 4,
-    marginBottom: 8,
+  section: {
+    gap: spacing.md,
+    marginTop: spacing.sm,
   },
 });

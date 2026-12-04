@@ -29,6 +29,7 @@ import {
   MAX_CLUSTER_ZOOM,
   mercatorCenter,
   offsetByPixels,
+  regionForCamera,
   regionForZoom,
   screenPoint,
   zoomFromRegion,
@@ -39,7 +40,7 @@ import {
   type MapRegion,
 } from '@/lib/map-geo';
 import { friendsWhoPosted } from '@/lib/place-search';
-import { colors, mapStyle, motion, spacing } from '@/theme';
+import { colors, mapStyle, motion, spacing, type } from '@/theme';
 import type { Place } from '@/types/place';
 import { getMapPreviewImages } from '@/utils/map-preview-images';
 
@@ -112,6 +113,9 @@ const LEVEL_MARGIN = 0.25;
 // Pins up to this far off screen (a share of the screen past each edge) are
 // still drawn, so a pan rarely reaches places that aren't there yet.
 const DRAW_MARGIN = 1;
+// How long a move of this component's own gets to report where it ended up
+// before the map is taken to be where it was sent (see `expectArrival`).
+const ARRIVAL_TIMEOUT_MS = 1500;
 // How far up from the bottom Apple's Maps logo reaches, so the legal link can sit above it.
 const APPLE_LOGO = 22;
 const CENTER = { x: 0.5, y: 0.5 };
@@ -252,6 +256,8 @@ export function PlacesMap({
   const heading = useRef<MapCamera | null>(null);
   // A move asked for before the map had a size, made as soon as it has one.
   const queued = useRef<{ camera: MapCamera; from?: number } | null>(null);
+  // Waiting to hear where this component's last move ended up.
+  const arrival = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [size, setSize] = useState({ width: 0, height: 0 });
   const screenWidth = useWindowDimensions().width;
@@ -276,12 +282,40 @@ export function PlacesMap({
   // The screen's handlers change whenever its focus does. The markers get
   // ones that never change and call the screen's latest instead, so a card
   // swipe doesn't redraw every pin.
-  const latest = useRef({ onPressPlace, onPressGroup });
+  const latest = useRef({ onPressPlace, onPressGroup, onRegionSettled });
   useLayoutEffect(() => {
-    latest.current = { onPressPlace, onPressGroup };
+    latest.current = { onPressPlace, onPressGroup, onRegionSettled };
   });
   const pressPlace = useCallback((placeId: string) => latest.current.onPressPlace(placeId), []);
   const pressGroup = useCallback((group: MapGroup) => latest.current.onPressGroup(group), []);
+
+  // The map has come to rest at `next`.
+  const settle = useCallback((next: MapRegion, zoom: number) => {
+    if (arrival.current) clearTimeout(arrival.current);
+    arrival.current = null;
+    setRegion(next);
+    latest.current.onRegionSettled?.(next, { byUser: touched.current, zoom });
+  }, []);
+
+  // Apple Maps (iOS) sometimes jumps rather than animating a long move, like
+  // from one searched country to another, and react-native-maps then drops
+  // the event that says where the map ended up. Without it the pins and
+  // groups would stay worked out for where the map was. So each move of this
+  // component's own notes where it's going, and if the map hasn't said where
+  // it is by the time the move should be over, it's taken to be there.
+  const expectArrival = useCallback(
+    (camera: MapCamera, mapSize: { width: number; height: number }) => {
+      if (arrival.current) clearTimeout(arrival.current);
+      arrival.current = setTimeout(() => settle(regionForCamera(camera, mapSize), camera.zoom), ARRIVAL_TIMEOUT_MS);
+    },
+    [settle],
+  );
+  useEffect(
+    () => () => {
+      if (arrival.current) clearTimeout(arrival.current);
+    },
+    [],
+  );
 
   useImperativeHandle(
     ref,
@@ -303,6 +337,7 @@ export function PlacesMap({
           return;
         }
         animate(mapRef.current, camera, from, size.width);
+        expectArrival(camera, size);
       }
 
       function show(target: LatLng, options: { zoom?: number; minZoom?: number; insets?: MapInsets } = {}) {
@@ -368,7 +403,7 @@ export function PlacesMap({
         },
       };
     },
-    [size, region, insetTop, insetBottom, middleDrop, startLatitude, startLongitude, startZoom, pinsById, index],
+    [size, region, insetTop, insetBottom, middleDrop, startLatitude, startLongitude, startZoom, pinsById, index, expectArrival],
   );
 
   function layout(width: number, height: number) {
@@ -377,6 +412,7 @@ export function PlacesMap({
     if (!waiting || width === 0 || !mapRef.current) return;
     queued.current = null;
     animate(mapRef.current, waiting.camera, waiting.from, width);
+    expectArrival(waiting.camera, { width, height });
   }
 
   if (!MapView || !Marker) {
@@ -435,14 +471,13 @@ export function PlacesMap({
       onTouchStart={() => {
         touched.current = true;
         heading.current = null;
+        // The person's own moves always report where they end up.
+        if (arrival.current) clearTimeout(arrival.current);
+        arrival.current = null;
       }}
       onRegionChangeComplete={(reported) => {
         const next = Platform.OS === 'android' ? fromGoogle(reported) : reported;
-        setRegion(next);
-        onRegionSettled?.(next, {
-          byUser: touched.current,
-          zoom: size.width > 0 ? zoomFromRegion(next, size.width) : startZoom,
-        });
+        settle(next, size.width > 0 ? zoomFromRegion(next, size.width) : startZoom);
       }}
       onPress={onPressMap}
     >
@@ -696,6 +731,7 @@ const styles = StyleSheet.create({
     gap: spacing.md,
   },
   notice: {
+    fontSize: type.label,
     color: colors.textMuted,
   },
 });

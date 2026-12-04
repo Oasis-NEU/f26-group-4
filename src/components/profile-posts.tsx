@@ -82,11 +82,13 @@ const styles = StyleSheet.create({
     flex: 1 / 3,
     padding: spacing.xs,
   },
-  // 12pt between post tiles (docs/design/components.md#post-tile); the strip
-  // runs off the right edge, so this is content padding, not a clipping margin.
+  // 12pt between post tiles (docs/design/components.md#post-tile). The strip
+  // runs edge to edge: the page pulls it out past its 18pt margins, and this
+  // padding puts the first tile back on the margin, so the last one can
+  // scroll right off the screen instead of being clipped at the margin.
   horizontalList: {
     gap: spacing.md,
-    paddingRight: spacing.lg,
+    paddingHorizontal: spacing.page,
   },
   thumbnailWrapper: {
     position: 'relative',

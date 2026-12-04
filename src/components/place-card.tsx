@@ -13,8 +13,8 @@ import { POST_ACTION_PADDING } from '@/components/post-action';
 import { CornerRating, RatingBadge } from '@/components/ui';
 import { usePlaceSave } from '@/components/use-place-save';
 import { UserChip } from '@/components/user-chip';
+import { YourRatingBadge } from '@/components/your-rating-badge';
 import { useFollowingIds } from '@/hooks/use-follows';
-import { useForYouRating } from '@/hooks/use-for-you';
 import { useIsLiked, useToggleLike } from '@/hooks/use-reviews';
 import { useUserId } from '@/hooks/use-session';
 import { countFriendPosts } from '@/lib/place-search';
@@ -30,7 +30,7 @@ import { getTagEmoji } from '@/utils/tag-emoji';
 //     average rating in the top-right, and the place's name and where it is
 //     written across the bottom, on a darkened strip so it can be read
 //   - under it, a row of buttons (like, comment, save), with the two ratings
-//     that are about YOU on the right: your friends' and the app's guess
+//     that are about YOU on the right: your friends', and You (tap it to rate)
 //   - then one caption (the newest review, or the description) and "See more"
 //
 // The screen decides where tapping it goes. Saving and liking happen here, through
@@ -52,15 +52,16 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
   // The cover image first, then every photo people posted (videos can't play in the strip)
   const photos = place.media.filter((item) => item.type === 'photo').map((item) => item.url);
   const images = [place.coverImage, ...photos];
-  // The newest review shows when there is one, otherwise the description.
-  const newestReview = place.reviews?.[place.reviews.length - 1];
+  // The newest review with something in it (words or photos) shows when there
+  // is one, otherwise the description. A rating on its own, from tapping the
+  // "You" badge, is a review too, but there's nothing in it to put on a card.
+  // Reviews come oldest first, so this looks from the end.
+  const newestReview = [...(place.reviews ?? [])]
+    .reverse()
+    .find((review) => !!review.reviewText?.trim() || review.media.length > 0);
   // The heart likes that review (docs/backend-plan.md, open decision 4).
   const isLiked = useIsLiked(newestReview?.id);
   const toggleLike = useToggleLike();
-  // What we think YOU would rate it, or why we can't say yet. The badge is
-  // always drawn: greyed out with a dash when there's no number, because a
-  // badge that disappears looks broken. See src/lib/for-you-rating.ts.
-  const forYou = useForYouRating(place);
   const { isSaved, toggle: toggleSave } = usePlaceSave(place);
   const [openCommentReviewId, setOpenCommentReviewId] = useState<string | null>(null);
 
@@ -157,33 +158,27 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
 
       <View style={styles.footer}>
         <View style={styles.actions}>
+          {/* No like or comment counts in the feed on purpose: just the icons. */}
           {newestReview && (
             <LikeButton
               isLiked={isLiked}
-              count={newestReview.likeCount}
               onPress={() => toggleLike.mutate({ reviewId: newestReview.id, like: !isLiked })}
             />
           )}
           {newestReview && (
-            <CommentButton
-              count={newestReview.commentCount ?? 0}
-              onPress={() => setOpenCommentReviewId(newestReview.id)}
-            />
+            <CommentButton onPress={() => setOpenCommentReviewId(newestReview.id)} />
           )}
           <BookmarkButton isSaved={isSaved} onPress={toggleSave} />
         </View>
 
         {/* The average is on the photo. These two are the ones about you: what
-            your friends think, and what the app thinks you'll think. Friends
-            only appears when there's a number; For you is always drawn, greyed
-            out with a dash when we can't guess yet (see RatingBadge). */}
+            your friends think, and You. Friends only appears when there's a
+            number. You is always drawn: your own rating once you've given one,
+            otherwise the app's guess (greyed out with a dash when it can't
+            guess yet), and tapping it lets you rate the place. */}
         <View style={styles.ratings}>
           {place.friendsRating !== undefined && <RatingBadge variant="friends" rating={place.friendsRating} />}
-          <RatingBadge
-            variant="forYou"
-            rating={forYou.kind === 'rating' ? forYou.value : undefined}
-            hint={forYou.kind === 'needsMoreInfo' ? forYou.reason : undefined}
-          />
+          <YourRatingBadge place={place} />
         </View>
       </View>
 

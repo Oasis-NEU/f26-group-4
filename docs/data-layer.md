@@ -174,7 +174,7 @@ Every key is in `src/lib/query-keys.ts`. Add a new one there before a hook uses 
 | --- | --- |
 | `places` | `all`, `list(filters)`, `detail(id)`, `byIds(ids)`, `types`, `tags` |
 | `cities` | `all`, `list(filters)`, `detail(id)`, `places(id)`, `pick(id)`, `search(query)` |
-| `reviews` | `all`, `byUser(userId)`, `likedIds` |
+| `reviews` | `all`, `byUser(userId)`, `likedIds`, `myRatings` |
 | `saves` | `all`, `ids`, `places` ("All saved"), `loose` (saved but in no collection) |
 | `collections` | `all`, `mine`, `ofProfile(ownerId)`, `detail(id)` |
 | `profiles` | `all`, `detail(id)`, `byIds(ids)`, `usernameAvailable(username)` |
@@ -211,7 +211,11 @@ What exists, on Supabase. Functions about the signed-in user don't take their id
 | | `getReviewById(id): AuthoredReview \| null` | one post, opened directly -- reviews/[id] |
 | | `getLikedReviewIds(): string[]` | every review the signed-in user liked |
 | | `likeReview(reviewId)`, `unlikeReview(reviewId)` | |
+| | `getMyRatings(): Record<placeId, rating>` | the signed-in user's rating of every place they've rated, shared by every "You" badge |
+| | `ratePlace(placeId, rating)` | the "You" badge's sheet. Upserts only the `rating` column of your review, so anything you wrote, tagged or added stays; with no review yet, it adds one that's just the rating. Not `create_review()`, which would replace the words and tags |
 | | `getReviewComments(reviewId)`, `addReviewComment(reviewId, text)` | Replies to one review |
+| | `updateReview(reviewId, { rating, body })` | Edit post: your own post's words and stars only (photos, tags and place stay as posted). Throws if no row changed, i.e. it isn't yours |
+| | `deleteReview(reviewId)` | Delete post: the database cascades its photo list, likes and comments, and your rating goes with it (it lives on the review); then `deleteMedia` removes the photo files. The place stays. Earned badges stay too |
 | `users.ts` | `getProfile(id): Profile \| null` | yours has your full `status`; anyone's has the trimmed `visibleStatus` |
 | | `getProfilesByIds(ids): Profile[]` | several people in one request, in the order given (followers, blocked accounts) |
 | | `updateProfile(changes)` | the signed-in user only; routes each field to its table |
@@ -229,7 +233,7 @@ What exists, on Supabase. Functions about the signed-in user don't take their id
 | `cities.ts` | `getCities(filters)`, `getCity(id)`, `getCityPlaces(id)` | the `city_stats` view. Nothing calls them since Explore merged into the feed; delete once the team has merged |
 | `profile-cities.ts` | `getProfileCity(id)`, `searchProfileCities(query)`, `getCityIdByName(name, country)` | the `cities` table |
 | | `addProfileCity(name, country)` | adds a row when the picker's search comes up empty; same `cities: add` RLS policy posting a review in a new city already uses |
-| `destination-photos.ts` | `getDestinationPhotos(cityId): string[]` | the `destination-photo` Edge Function -- Pixabay, key held server-side only ([Dream trip cover](#dream-trip-cover)) |
+| `destination-photos.ts` | `getDestinationPhotos(cityId): string[]` | the `destination-photo` Edge Function -- a city's three photos, our own copies of Pixabay photos saved in `city_photos`; key held server-side only ([Dream trip cover](#dream-trip-cover)) |
 | `media.ts` | `uploadMedia(localUri, folder)`, `getMediaUrl(path)`, `deleteMedia(paths)` | photos in the `media` bucket |
 | `badges.ts` | `getBadgesForProfile(userId)`, `getUserBadges()`, `getUnseenBadges()`, `markBadgeSeen(badgeId)`, `checkBadges()` | `BADGE_DEFINITIONS` and the rules live here too ([Badges](#badges)) |
 | `place-rows.ts` | `PLACE_SELECT`, `toPlace`, `toReview` | shared by the services that return places. Nothing per-user: "saved?" and "liked?" are their own queries (rule 6) |
@@ -254,8 +258,10 @@ Every hook that takes one id also accepts `undefined`, and waits until the id is
 | | `useCollectionsContaining(placeId)`, `useRenameCollection()`, `useDeleteCollection()`, `useAddToCollection()` | **add** with the save sheet | |
 | `use-reviews.ts` | `useReviewsByUser(userId)`, `useIsLiked(reviewId)`, `useToggleLike()` | `getReviewsByAuthor`, `getLikedReviewIds`, `likeReview` / `unlikeReview` | Profile, `PlaceCard` |
 | | `useReview(id)` | `getReviewById` | reviews/[id] |
+| | `useMyRating(placeId)`, `useRatePlace()` | `getMyRatings`, `ratePlace` | `YourRatingBadge` and `RatePlaceSheet` (`PlaceCard`, Place details) |
 | | `useReviewComments(reviewId)`, `useAddReviewComment(reviewId)` | `getReviewComments`, `addReviewComment` | Comments modal |
 | | `useCreatePost()` | `createPost` | Upload |
+| | `useUpdateReview()`, `useDeleteReview()` | `updateReview`, `deleteReview` | reviews/[id]'s ••• menu (`ActionSheet`), `EditPostSheet` |
 | `use-profiles.ts` | `useProfile(id)`, `useProfilesByIds(ids)`, `useUpdateProfile()` | `getProfile`, `getProfilesByIds`, `updateProfile` | Profile, Edit profile, Settings, connections/[id] |
 | | `useCheckUsername()` returns `(username) => Promise<boolean>` | `isUsernameAvailable` | Create account, Edit profile |
 | `use-follows.ts` | `useFollowerIds(userId)`, `useFollowingIds(userId)`, `useFollowRequests()`, `useSuggestedFriends()`, `useFriendUsernames()` | `follows.ts`, `getSuggestedFriends`, `getFriendUsernames` | Profile, Map, Privacy, Close friends, connections/[id] |
@@ -277,9 +283,12 @@ Every hook that takes one id also accepts `undefined`, and waits until the id is
 | `useToggleSave` | yes, `saves.ids` | `saves.all`, `collections.all` (unsaving uncollects) |
 | `useToggleLike` | yes, `reviews.likedIds` | `reviews.likedIds` |
 | `useAddReviewComment` | no | `reviews.all`, `places.all` |
+| `useRatePlace` | yes, `reviews.myRatings` | `reviews.all`, `places.all` (the average changes), `badges.all` (a rating is a review) |
 | `useRemoveFromCollection` | no | `collections.all`, `saves.all` |
 | `useCreateCollection` | no | `collections.all`, `saves.all` (places put in straight away stop being loose), `badges.all` (Curator) |
 | `useCreatePost` | no | `places.all`, `cities.all`, `reviews.all`, `collections.all`, `saves.all`, `interests.suggested`, `badges.all` (most badges) |
+| `useUpdateReview` | no; stays pending until the fresh post loads | `reviews.all`, `places.all` (the average changes) |
+| `useDeleteReview` | removes `reviews.detail(id)` | `reviews.all`, `places.all`, `collections.all`, `saves.all` (averages change). Not badges: earned ones stay |
 | `useUpdateProfile` | no; stays pending until the fresh profile loads | `profiles.all`, `interests.all`, `follows.suggestions`, `badges.all` when goals changed (Goal Getter) |
 | `useFollow`, `useUnfollow`, `useAcceptFollowRequest`, `useDeclineFollowRequest` | no | `follows.all`, `profiles.all`, `places.all` (friends' ratings change) |
 | `useSetNotifyPrefs` | no | `follows.status(userId)` |
@@ -320,12 +329,16 @@ From the wireframe at `https://claude.ai/artifact/88movwt1s8KE6VCvvwvUrx` (badge
 
 ## Dream trip cover
 
-Two distinct things, both built on `supabase/functions/destination-photo` (Pixabay, key held server-side as the `PIXABAY_API_KEY` secret -- the app only ever gets back photo URLs, and the function only accepts a real `cityId` already in the app, so it can't be used as an open proxy onto Pixabay):
+Everything here is built on `supabase/functions/destination-photo` (Pixabay, key held server-side as the `PIXABAY_API_KEY` secret -- the app only ever gets back photo URLs, and the function only accepts a real `cityId` already in the app, so it can't be used as an open proxy onto Pixabay).
 
-1. **The "Dream trip" option in `EditCoverPanel`** (alongside Auto/My own/No cover) -- deliberately picking a specific photo as your permanent cover. This becomes a normal `custom` cover underneath, same as uploading your own; `Profile.coverIsDreamTrip` (a real column, not local state) is the only way to tell the two apart, for the radio dot in `EditCoverPanel` and for the next point. `useDestinationPhotos` only fetches once this row is actually opened (`enabled`), not eagerly.
-2. **Auto mode itself showing a real photo**, in `ProfileCover` -- for whichever city it would otherwise just print as text (your current traveling/planning city, or your dream trip when home). This is never saved and never converts away from `coverMode: 'auto'`: it re-resolves every time the featured city changes, so it keeps tracking wherever the person actually is (or their dream trip, if they go home). The photo is picked deterministically from the set (`pickPhoto`, a stable hash, not `Math.random()` -- the React Compiler won't allow an impure call during render, and a stable pick is better here anyway: it doesn't flicker between re-renders or look different to two people viewing the same profile). The status city never carries its own id (`TravelStatus` only ever has a name), so `useCityIdByName` resolves one by name + country first; the dream trip city's id is already known and passed straight through.
+**A city's photos are ours.** The first time anyone needs a city, the function finds three photos on Pixabay, copies them into the public `media` bucket under `cities/` (a folder no user can write to), and records them in the `city_photos` table (`city_id`, `position` 1-3, `storage_path`, `source_url`). Every later request, from anyone, gets those same copies back, main photo (`position` 1) first. Before this, the app used Pixabay's own links, which stop working after 24 hours -- and Pixabay's API rules don't let apps keep them ("If you intend to use the images, please download them to your server first"). A dream trip banner saved as one went blank the next day. `20261201054659_city_photos.sql` cleared those dead links from `profiles.cover_path`, and `queryKeys.cities.destinationPhotos` moved to `-v2` so phones don't serve them from their saved cache.
 
-**Changing your dream trip city in Edit profile** (`handleDreamTripSelect`) only has to handle the *deliberate* case: if your cover is currently a dream-trip `custom` photo (`coverIsDreamTrip`), it's now stale (a photo of the old city), so this takes you straight into the cover picker to choose a fresh one, rather than silently swapping a photo you deliberately chose. It does nothing when the cover is Auto (point 2 already keeps that current on its own) or an uploaded photo (never touched automatically).
+Two things use them:
+
+1. **The "Dream trip" option in `EditCoverPanel`** (alongside Auto/My own/No cover) -- picking one of your dream trip city's three photos as your banner. This becomes a normal `custom` cover underneath, same as uploading your own, with the photo's storage path in `cover_path` (it's our copy, so it never expires); `Profile.coverIsDreamTrip` (a real column, not local state) is the only way to tell the two apart. A dream trip banner with no photo of ours to show -- none picked since the dream trip changed, or an old Pixabay link -- shows the city's main photo (`ProfileCover`), and `EditCoverPanel` outlines that one as picked. `useDestinationPhotos` only fetches for the panel once this row is actually opened (`enabled`), not eagerly.
+2. **Auto mode itself showing a real photo**, in `ProfileCover` -- for whichever city it would otherwise just print as text (your current traveling/planning city, or your dream trip when home). This is never saved and never converts away from `coverMode: 'auto'`: it re-resolves every time the featured city changes, so it keeps tracking wherever the person actually is (or their dream trip, if they go home). The photo is picked deterministically from the three (`pickPhoto`, a stable hash, not `Math.random()` -- the React Compiler won't allow an impure call during render, and a stable pick is better here anyway: it doesn't flicker between re-renders or look different to two people viewing the same profile). The status city never carries its own id (`TravelStatus` only ever has a name), so `useCityIdByName` resolves one by name + country first; the dream trip city's id is already known and passed straight through.
+
+**Changing your dream trip city in Edit profile** (`handleDreamTripSelect`): if your banner is a dream trip photo (`coverIsDreamTrip`), it's now a photo of the wrong city, so the picked photo is forgotten (`coverImage` cleared) and the banner moves straight onto the new city's main photo; the pencil on the banner swaps it for one of the other two. Nothing changes for Auto (point 2 keeps that current on its own) or an uploaded photo (never touched automatically).
 
 ## Type changes
 

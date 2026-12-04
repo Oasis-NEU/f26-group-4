@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   },
   map: {
     height: 360,
-    borderRadius: radius.card,
+    borderRadius: radius.photoCard, // the design's photo-card corners, as on the Profile pages
     overflow: 'hidden',
   },
   // Top left, clear of the map's own logo and legal link along the bottom.

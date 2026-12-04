@@ -5,7 +5,9 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { EditCityPanel } from '@/components/edit-city-panel';
 import { EditPanelSheet } from '@/components/edit-panel-sheet';
 import { SharingToggles } from '@/components/sharing-toggles';
+import { Button, FilterPill, Icon, SectionHeading } from '@/components/ui';
 import type { ProfileCity } from '@/services/profile-cities';
+import { borderWidth, colors, radius, spacing, type } from '@/theme';
 import { formatStatusText, trimStatus } from '@/utils/status-text';
 import type { OwnTravelStatus, StatusSharing, TravelStatus } from '@/types/profile';
 
@@ -13,6 +15,10 @@ import type { OwnTravelStatus, StatusSharing, TravelStatus } from '@/types/profi
 // Traveling/Planning + city + date, the "torn-off" bottom part always shows
 // what Close friends and Everyone else currently see, using the same
 // trimStatus the real profile page trims with.
+//
+// Home / Traveling / Planning are filter pills (black is the one that's on),
+// the city and date are white fields like the search field, and the pass is a
+// white card on the sheet's canvas.
 //
 // Dates are plain text (YYYY-MM-DD / YYYY-MM) rather than a calendar picker --
 // no date-picker library is installed, and this keeps scope to what's needed
@@ -26,6 +32,13 @@ type EditStatusPanelProps = {
   onClose: () => void;
   status: OwnTravelStatus;
   onChange: (status: OwnTravelStatus) => void;
+};
+
+// The same emoji the profile and Edit profile's status field use.
+const KIND_LABEL: Record<StatusKind, string> = {
+  home: '🏠 Home',
+  traveling: '✈️ Traveling',
+  planning: '🗓️ Planning',
 };
 
 export function EditStatusPanel({ visible, onClose, status, onChange }: EditStatusPanelProps) {
@@ -104,23 +117,29 @@ export function EditStatusPanel({ visible, onClose, status, onChange }: EditStat
     <EditPanelSheet visible={visible} title="Status" onClose={onClose}>
       <View style={styles.kindRow}>
         {(['home', 'traveling', 'planning'] as const).map((option) => (
-          <Pressable
+          <FilterPill
             key={option}
-            style={[styles.kindButton, kind === option && styles.kindButtonActive]}
+            label={KIND_LABEL[option]}
+            surface
+            selected={kind === option}
             onPress={() => handleKindChange(option)}
-          >
-            <Text style={[styles.kindLabel, kind === option && styles.kindLabelActive]}>
-              {option === 'home' ? 'Home' : option === 'traveling' ? 'Traveling' : 'Planning'}
-            </Text>
-          </Pressable>
+          />
         ))}
       </View>
 
       {kind !== 'home' && (
-        <>
-          <Pressable style={styles.fieldRow} onPress={() => setIsCityPickerOpen(true)}>
+        <View style={styles.fields}>
+          <Pressable
+            style={styles.fieldRow}
+            onPress={() => setIsCityPickerOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel={city ? `City: ${city}, ${country}` : 'Choose a city'}
+          >
             <Text style={styles.fieldLabel}>City</Text>
-            <Text style={styles.fieldValue}>{city ? `${city}, ${country}` : 'Choose a city ›'}</Text>
+            <Text style={[styles.fieldValue, !city && styles.placeholder]} numberOfLines={1}>
+              {city ? `${city}, ${country}` : 'Choose a city'}
+            </Text>
+            <Icon name="forward" size={18} color={colors.textMuted} />
           </Pressable>
 
           <View style={styles.fieldRow}>
@@ -130,17 +149,21 @@ export function EditStatusPanel({ visible, onClose, status, onChange }: EditStat
               value={kind === 'traveling' ? until : month}
               onChangeText={handleDateChange}
               placeholder={kind === 'traveling' ? 'YYYY-MM-DD (optional)' : 'YYYY-MM (optional)'}
+              placeholderTextColor={colors.textMuted}
+              accessibilityLabel={kind === 'traveling' ? 'Until' : 'When'}
             />
           </View>
-        </>
+        </View>
       )}
 
       <View style={styles.boardingPass}>
         <View style={styles.boardingPassTop}>
-          <Text style={styles.boardingPassKind}>
-            {kind === 'home' ? '🏠 Home' : kind === 'traveling' ? '✈ Traveling' : '🗓 Planning'}
-          </Text>
-          {city && <Text style={styles.boardingPassCity}>{city}, {country}</Text>}
+          <Text style={styles.boardingPassKind}>{KIND_LABEL[kind]}</Text>
+          {!!city && (
+            <Text style={styles.boardingPassCity}>
+              {city}, {country}
+            </Text>
+          )}
         </View>
 
         <View style={styles.perforation} />
@@ -152,10 +175,8 @@ export function EditStatusPanel({ visible, onClose, status, onChange }: EditStat
       </View>
 
       <View style={styles.sectionLabelRow}>
-        <Text style={styles.sectionLabel}>Who sees this</Text>
-        <Pressable onPress={() => router.push('/settings/close-friends')}>
-          <Text style={styles.manageLink}>Manage close friends ›</Text>
-        </Pressable>
+        <SectionHeading>Who sees this</SectionHeading>
+        <Button label="Manage close friends" variant="link" onPress={() => router.push('/settings/close-friends')} />
       </View>
 
       {(['closeFriends', 'everyone'] as const).map((audience) => (
@@ -181,107 +202,100 @@ export function EditStatusPanel({ visible, onClose, status, onChange }: EditStat
 const styles = StyleSheet.create({
   kindRow: {
     flexDirection: 'row',
-    gap: 8,
-    marginBottom: 16,
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
   },
-  kindButton: {
-    flex: 1,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: '#ccc',
-    alignItems: 'center',
+  fields: {
+    gap: spacing.sm,
   },
-  kindButtonActive: {
-    backgroundColor: '#2A9D8F',
-    borderColor: '#2A9D8F',
-  },
-  kindLabel: {
-    fontWeight: '600',
-  },
-  kindLabelActive: {
-    color: '#fff',
-  },
+  // A one-line field: the search field's look, with its label on the left.
   fieldRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    gap: spacing.md,
+    minHeight: 46,
+    paddingHorizontal: spacing.lg,
+    backgroundColor: colors.card,
+    borderWidth: borderWidth.hairline,
+    borderColor: colors.hairline,
+    borderRadius: radius.round,
   },
   fieldLabel: {
-    fontSize: 14,
-    color: '#888',
+    fontSize: type.label,
+    color: colors.textMuted,
   },
   fieldValue: {
-    fontSize: 15,
+    flex: 1,
+    textAlign: 'right',
+    fontSize: type.body,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  placeholder: {
+    fontWeight: '400',
+    color: colors.textMuted,
   },
   dateInput: {
-    fontSize: 15,
-    textAlign: 'right',
     flex: 1,
-    marginLeft: 12,
+    textAlign: 'right',
+    fontSize: type.body,
+    color: colors.text,
+    paddingVertical: spacing.sm,
   },
+  // A white card on the sheet: the pass, torn along the dashed line.
   boardingPass: {
-    marginTop: 20,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#ddd',
+    marginTop: spacing.xl,
+    borderRadius: radius.photoCard,
+    backgroundColor: colors.card,
     overflow: 'hidden',
   },
   boardingPassTop: {
-    backgroundColor: '#f4f7f6',
-    padding: 16,
-    gap: 4,
+    padding: spacing.lg,
+    gap: spacing.xs,
   },
   boardingPassKind: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: type.heading,
+    fontWeight: '800',
+    color: colors.text,
   },
   boardingPassCity: {
-    fontSize: 14,
-    color: '#555',
+    fontSize: type.body,
+    color: colors.textMuted,
   },
   perforation: {
-    borderTopWidth: 1,
+    marginHorizontal: spacing.lg,
+    borderTopWidth: borderWidth.hairline,
     borderStyle: 'dashed',
-    borderTopColor: '#ccc',
+    borderTopColor: colors.textMuted,
   },
   boardingPassBottom: {
-    padding: 16,
-    gap: 4,
+    padding: spacing.lg,
+    gap: spacing.xs,
   },
   seesLine: {
-    fontSize: 13,
-    color: '#666',
+    fontSize: type.label,
+    color: colors.textMuted,
   },
   sectionLabelRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginTop: 20,
-    marginBottom: 8,
-  },
-  sectionLabel: {
-    fontSize: 14,
-    fontWeight: 'bold',
-  },
-  manageLink: {
-    fontSize: 12,
-    color: '#2A9D8F',
-    fontWeight: '600',
+    gap: spacing.md,
+    marginTop: spacing.xl,
+    marginBottom: spacing.md,
   },
   sharingGroup: {
-    marginBottom: 16,
+    gap: spacing.sm,
+    marginBottom: spacing.lg,
   },
   sharingGroupLabel: {
-    fontSize: 14,
-    marginBottom: 6,
+    fontSize: type.body,
+    fontWeight: '600',
+    color: colors.text,
   },
   sharingPreview: {
-    marginTop: 6,
-    fontSize: 12,
-    color: '#888',
+    fontSize: type.label,
+    color: colors.textMuted,
   },
 });

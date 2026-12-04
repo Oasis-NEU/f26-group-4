@@ -1,4 +1,4 @@
-import { StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
 
 import { borderWidth, colors, radius, spacing, type } from '@/theme';
 
@@ -18,9 +18,12 @@ type SearchFieldProps = {
   onChangeText: (text: string) => void;
   placeholder?: string;
   onSubmit?: () => void; // the keyboard's "search" key
+  // Off by default. Turn on 'words' where what's typed can become a name --
+  // Edit profile's city search adds a new city under exactly what you typed.
+  autoCapitalize?: TextInputProps['autoCapitalize'];
 };
 
-export function SearchField({ value, onChangeText, placeholder = 'Search', onSubmit }: SearchFieldProps) {
+export function SearchField({ value, onChangeText, placeholder = 'Search', onSubmit, autoCapitalize = 'none' }: SearchFieldProps) {
   return (
     <View style={styles.field}>
       <Icon name="search" size={18} color={colors.textMuted} />
@@ -32,7 +35,7 @@ export function SearchField({ value, onChangeText, placeholder = 'Search', onSub
         placeholder={placeholder}
         placeholderTextColor={colors.textMuted}
         accessibilityLabel={placeholder}
-        autoCapitalize="none"
+        autoCapitalize={autoCapitalize}
         autoCorrect={false}
         clearButtonMode="while-editing"
         returnKeyType="search"

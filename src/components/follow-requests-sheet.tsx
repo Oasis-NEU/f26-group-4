@@ -1,11 +1,19 @@
 import { useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { EditPanelSheet } from '@/components/edit-panel-sheet';
+import { Button } from '@/components/ui';
+import { colors, spacing, type } from '@/theme';
 
-// The "Follow requests" inbox, opened from the 📥 icon next to ☰ on your own
-// profile. Only you ever see this sheet. Each row can be accepted (creates the
-// follow, removes the request) or declined (just removes the request).
+// The "Follow requests" inbox, opened from the inbox button on your own
+// profile's cover. Only you ever see this sheet. Each row can be accepted
+// (creates the follow, removes the request) or declined (just removes the
+// request).
+//
+// Built on the same sheet as the Edit profile panels so every sheet looks
+// alike. The rows are a plain list rather than a FlatList: the sheet already
+// scrolls, and the inbox is short.
 
 export type FollowRequestItem = {
   fromId: string;
@@ -43,145 +51,108 @@ export function FollowRequestsSheet({
   }
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={styles.sheet}>
-        <Text style={styles.title}>Follow requests</Text>
-
-        {requests.length === 0 ? (
-          <Text style={styles.empty}>No follow requests right now.</Text>
-        ) : (
-          <FlatList
-            data={requests}
-            keyExtractor={(item) => item.fromId}
-            renderItem={({ item }) => {
-              const justAccepted = justAcceptedIds.includes(item.fromId);
-              return (
-                <View style={styles.row}>
-                  <Pressable style={styles.rowTap} onPress={() => onPressRequester?.(item.fromId)}>
-                    <Avatar
-                      name={item.name}
-                      username={item.username}
-                      uri={item.photoUrl}
-                      userId={item.fromId}
-                      avatarHue={item.avatarHue}
-                      size={44}
-                    />
-                    <View style={styles.rowText}>
-                      <Text style={styles.name}>{item.name}</Text>
-                      <Text style={styles.username}>@{item.username}</Text>
-                      {item.reason && <Text style={styles.reason}>{item.reason}</Text>}
-                    </View>
-                  </Pressable>
-
-                  {justAccepted ? (
-                    <Text style={styles.nowFollows}>Now follows you</Text>
-                  ) : (
-                    <View style={styles.actions}>
-                      <Pressable onPress={() => onDecline(item.fromId)} style={styles.declineButton}>
-                        <Text style={styles.declineText}>Decline</Text>
-                      </Pressable>
-                      <Pressable onPress={() => handleAccept(item.fromId)} style={styles.acceptButton}>
-                        <Text style={styles.acceptText}>Accept</Text>
-                      </Pressable>
-                    </View>
-                  )}
+    <EditPanelSheet visible={visible} title="Follow requests" onClose={onClose}>
+      {requests.length === 0 ? (
+        <Text style={styles.empty}>No follow requests right now.</Text>
+      ) : (
+        requests.map((item) => {
+          const justAccepted = justAcceptedIds.includes(item.fromId);
+          return (
+            <View key={item.fromId} style={styles.row}>
+              <Pressable
+                style={styles.rowTap}
+                onPress={() => onPressRequester?.(item.fromId)}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}'s profile`}
+              >
+                <Avatar
+                  name={item.name}
+                  username={item.username}
+                  uri={item.photoUrl}
+                  userId={item.fromId}
+                  avatarHue={item.avatarHue}
+                  size={44}
+                />
+                <View style={styles.rowText}>
+                  <Text style={styles.name} numberOfLines={1}>
+                    {item.name}
+                  </Text>
+                  <Text style={styles.username} numberOfLines={1}>
+                    @{item.username}
+                  </Text>
+                  {!!item.reason && <Text style={styles.reason}>{item.reason}</Text>}
                 </View>
-              );
-            }}
-          />
-        )}
+              </Pressable>
 
-        <Text style={styles.note}>
-          Requests come in when your account is Friends-only (Settings › Privacy). Only you see this.
-        </Text>
-      </View>
-    </Modal>
+              {justAccepted ? (
+                <Text style={styles.nowFollows}>Now follows you</Text>
+              ) : (
+                <View style={styles.actions}>
+                  <Button label="Decline" variant="secondary" onPress={() => onDecline(item.fromId)} />
+                  <Button label="Accept" onPress={() => handleAccept(item.fromId)} />
+                </View>
+              )}
+            </View>
+          );
+        })
+      )}
+
+      <Text style={styles.note}>
+        Requests come in when your account is Friends-only (Settings › Privacy). Only you see this.
+      </Text>
+    </EditPanelSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-  },
-  sheet: {
-    backgroundColor: '#fff',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: 20,
-    maxHeight: '70%',
-  },
-  title: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    marginBottom: 12,
-  },
   empty: {
-    color: 'gray',
-    paddingVertical: 24,
+    fontSize: type.body,
+    color: colors.textMuted,
+    paddingVertical: spacing.xl,
     textAlign: 'center',
   },
+  // No lines between people: 12pt above and below each row keeps them apart.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
+    gap: spacing.md,
+    paddingVertical: spacing.md,
   },
   rowTap: {
     flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: spacing.md,
   },
   rowText: {
     flex: 1,
   },
   name: {
-    fontWeight: '600',
+    fontSize: type.body,
+    fontWeight: '700',
+    color: colors.text,
   },
   username: {
-    color: 'gray',
-    fontSize: 13,
+    fontSize: type.label,
+    color: colors.textMuted,
   },
   reason: {
-    fontSize: 12,
-    color: '#888',
+    fontSize: type.small,
+    color: colors.textMuted,
     marginTop: 2,
   },
   actions: {
     flexDirection: 'row',
-    gap: 8,
-  },
-  declineButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#ccc',
-  },
-  declineText: {
-    fontSize: 13,
-  },
-  acceptButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: '#2A9D8F',
-  },
-  acceptText: {
-    fontSize: 13,
-    color: '#fff',
-    fontWeight: '600',
+    gap: spacing.sm,
   },
   nowFollows: {
-    fontSize: 13,
-    color: '#2A9D8F',
+    fontSize: type.label,
     fontWeight: '600',
+    color: colors.text,
   },
   note: {
-    marginTop: 12,
-    fontSize: 12,
-    color: '#999',
+    marginTop: spacing.md,
+    fontSize: type.small,
+    color: colors.textMuted,
   },
 });

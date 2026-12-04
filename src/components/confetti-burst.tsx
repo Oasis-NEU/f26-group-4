@@ -8,7 +8,9 @@ import { colors } from '@/theme';
 // once on mount; the caller just skips rendering this when
 // AccessibilityInfo.isReduceMotionEnabled() is true, per the wireframe.
 
-const PARTICLE_COLORS = [colors.ink, '#2A9D8F', '#E76F51', '#E9C46A', '#3A48E8'];
+// The brand palette (theme.ts), so the burst looks like this app and not a
+// generic party. Ice is left out: it's too pale to see against the card.
+const PARTICLE_COLORS = [colors.rose, colors.butter, colors.periwinkle, colors.lime, colors.ink];
 const FULL_COUNT = 18;
 const SMALL_COUNT = 8;
 

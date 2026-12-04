@@ -61,16 +61,17 @@ export function useCityIdByName(name: string | undefined, country: string | unde
   });
 }
 
-// A few real photos for a city, for the "Dream trip" cover picker. Waits
-// while there's no id, and only fetches once the panel actually asks for it
-// (see enabled in edit-cover-panel.tsx) -- no point hitting Pixabay until
-// someone actually opens that option.
+// A city's three photos, main photo first, for the profile banners and the
+// "Dream trip" cover picker. Waits while there's no id; the picker also
+// waits until its option is opened (see enabled in edit-cover-panel.tsx).
+// They're our own saved copies (the destination-photo Edge Function), so
+// they never change -- once fetched, they're kept.
 export function useDestinationPhotos(id: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.cities.destinationPhotos(id ?? ''),
     queryFn: id ? () => getDestinationPhotos(id) : skipToken,
     enabled,
-    staleTime: Infinity, // a city's photos don't change mid-session
+    staleTime: Infinity, // a city's photos never change
   });
 }
 

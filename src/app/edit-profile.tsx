@@ -13,7 +13,7 @@ import { EditNameUsernamePanel } from '@/components/edit-name-username-panel';
 import { EditPhotoPanel } from '@/components/edit-photo-panel';
 import { EditStatusPanel } from '@/components/edit-status-panel';
 import { AVATAR_OVERLAP, hasVisibleCover, ProfileCover } from '@/components/profile-cover';
-import { Tag } from '@/components/ui';
+import { Button, Icon, IconButton, Tag } from '@/components/ui';
 import { useProfileCity } from '@/hooks/use-cities';
 import { useInterestsByIds } from '@/hooks/use-interests';
 import { useCheckUsername, useProfile, useUpdateProfile } from '@/hooks/use-profiles';
@@ -21,15 +21,27 @@ import { useUserId } from '@/hooks/use-session';
 import type { ProfileCity } from '@/services/profile-cities';
 import { formatStatusText, trimStatus } from '@/utils/status-text';
 import type { OwnTravelStatus, Profile, TravelStatus } from '@/types/profile';
-import { spacing, TOP_BUFFER, type } from '@/theme';
+import { borderWidth, colors, letterSpacing, lineHeight, radius, spacing, TOP_BUFFER, type } from '@/theme';
 
 // Edit profile: a modal route (see _layout.tsx) styled like the profile
-// itself, with a ✎ on each part. Tapping one opens a panel for just that
+// itself, with each part tappable. Tapping one opens a panel for just that
 // part; nothing saves until Save is tapped. It always edits the signed-in user's profile.
+//
+// Laid out like the design's Upload modal (docs/design/screens.md, "Screens
+// without a reference"): the warm canvas, fields that look like the search
+// field (white, a hairline, round), tags as tag pills, and the one black
+// button -- Save -- across the bottom. The × at the top-left is Cancel.
 
 type PanelName = 'cover' | 'photo' | 'nameUsername' | 'homeCity' | 'dreamTrip' | 'status' | 'bio' | 'interests';
 
 const USERNAME_PATTERN = /^[a-z0-9_.]{3,24}$/;
+
+// The same emoji the status panel and the profile use for each kind.
+const STATUS_LABEL: Record<TravelStatus['kind'], string> = {
+  home: '🏠 Home',
+  traveling: '✈️ Traveling',
+  planning: '🗓️ Planning',
+};
 
 function isDraftValid(draft: Profile): boolean {
   if (!draft.name.trim() || draft.name.length > 40) return false;
@@ -75,14 +87,13 @@ function statusForPreview(status: TravelStatus): { kind: 'home' | 'traveling' | 
 }
 
 // Resolves interestIds to names for the Interests field's chip row. The
-// same Tag primitive (and size) ProfileInterests already uses for this
-// exact data on the real profile -- this just had its own hand-rolled chip
-// instead of it.
+// same Tag primitive ProfileInterests uses for this exact data on the real
+// profile, in its small size because it's inside a field.
 function InterestChipRow({ ids }: { ids: string[] }) {
   const { data } = useInterestsByIds(ids);
   const names = (data ?? []).map((interest) => interest.name);
 
-  if (names.length === 0) return <Text style={styles.fieldValue}>Pick 1-6 interests</Text>;
+  if (names.length === 0) return <Text style={[styles.fieldValue, styles.placeholder]}>Pick 1-6 interests</Text>;
 
   return (
     <>
@@ -90,6 +101,29 @@ function InterestChipRow({ ids }: { ids: string[] }) {
         <Tag key={name} label={name} size="small" />
       ))}
     </>
+  );
+}
+
+// One tappable field: a small grey label, the value under it (or a grey
+// placeholder when it's empty), and a chevron saying it opens something.
+function Field({ label, value, placeholder, onPress }: { label: string; value?: string; placeholder: string; onPress: () => void }) {
+  return (
+    <Pressable
+      style={styles.field}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value ?? placeholder}`}
+    >
+      <View style={styles.fieldRow}>
+        <View style={styles.fieldText}>
+          <Text style={styles.fieldLabel}>{label}</Text>
+          <Text style={[styles.fieldValue, !value && styles.placeholder]} numberOfLines={1}>
+            {value ?? placeholder}
+          </Text>
+        </View>
+        <Icon name="forward" size={18} color={colors.textMuted} />
+      </View>
+    </Pressable>
   );
 }
 
@@ -131,24 +165,28 @@ function EditProfileForm({ profile }: { profile: Profile }) {
   };
   const hasChanges = JSON.stringify(profile) !== JSON.stringify(draft);
   const canSave = hasChanges && isDraftValid(draft) && !isSaving;
-  const showsCover = hasVisibleCover(draft.coverMode, draft.coverImage, statusForPreview(status), dreamTripCity?.name);
+  const showsCover = hasVisibleCover(
+    draft.coverMode,
+    draft.coverImage,
+    statusForPreview(status),
+    dreamTripCity?.name,
+    draft.coverIsDreamTrip,
+  );
 
   function updateDraft(changes: Partial<Profile>) {
     setDraft((current) => ({ ...current, ...changes }));
   }
 
-  // If the cover is already a dream trip photo, changing the dream trip
-  // city makes it stale (it's now a photo of the wrong place) -- this takes
-  // you straight to the cover picker to choose a fresh one, rather than
-  // silently swapping a photo you deliberately picked. Auto mode doesn't
-  // need this: ProfileCover resolves a real photo for whichever city it's
-  // showing on its own, every time, without ever leaving "auto".
+  // If the banner is a dream trip photo, a new dream trip city makes it a
+  // photo of the wrong place. Forgetting the photo that was picked moves the
+  // banner straight onto the new city's main photo (ProfileCover shows that
+  // whenever a dream trip banner has none picked), and the pencil on the
+  // banner swaps it for one of the city's other two. Auto mode doesn't need
+  // this: it re-resolves its city's photo by itself, without leaving "auto".
   function handleDreamTripSelect(city: ProfileCity) {
-    const hadDreamTripCover = draft.coverIsDreamTrip;
-    updateDraft({ dreamTripCityId: city.id });
-    if (hadDreamTripCover) {
-      setOpenPanel('cover');
-    }
+    updateDraft(
+      draft.coverIsDreamTrip ? { dreamTripCityId: city.id, coverImage: undefined } : { dreamTripCityId: city.id },
+    );
   }
 
   function handleCancel() {
@@ -185,15 +223,15 @@ function EditProfileForm({ profile }: { profile: Profile }) {
   const everyonePreview = formatStatusText(trimStatus(status, status.sharing.everyone));
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    // Both edges: the top for the header, the bottom so Save clears the home indicator.
+    <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.topBar}>
-        <Pressable onPress={handleCancel}>
-          <Text style={styles.topBarAction}>Cancel</Text>
-        </Pressable>
-        <Text style={styles.topBarTitle}>Edit profile</Text>
-        <Pressable onPress={handleSave} disabled={!canSave}>
-          <Text style={[styles.topBarAction, styles.saveAction, !canSave && styles.saveActionDisabled]}>Save</Text>
-        </Pressable>
+        <IconButton name="close" variant="surface" accessibilityLabel="Cancel" onPress={handleCancel} />
+        <Text accessibilityRole="header" style={styles.topBarTitle}>
+          Edit profile
+        </Text>
+        {/* The same width as the × so the title sits in the middle. */}
+        <View style={styles.topBarSpacer} />
       </View>
 
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -201,12 +239,18 @@ function EditProfileForm({ profile }: { profile: Profile }) {
           <ProfileCover
             coverMode={draft.coverMode}
             coverImage={draft.coverImage}
+            coverIsDreamTrip={draft.coverIsDreamTrip}
             visibleStatus={statusForPreview(status)}
             dreamTrip={dreamTripCity?.name}
             dreamTripCityId={draft.dreamTripCityId}
             isOwnProfile
             avatar={
-              <Pressable style={styles.avatarPressable} onPress={() => setOpenPanel('photo')}>
+              <Pressable
+                style={styles.avatarPressable}
+                onPress={() => setOpenPanel('photo')}
+                accessibilityRole="button"
+                accessibilityLabel="Change profile photo"
+              >
                 <Avatar
                   name={draft.name}
                   username={draft.username}
@@ -216,76 +260,92 @@ function EditProfileForm({ profile }: { profile: Profile }) {
                   size={96}
                 />
                 <View style={styles.cameraBadge}>
-                  <Text style={styles.cameraBadgeIcon}>📷</Text>
+                  <Icon name="camera" size={14} color={colors.text} />
                 </View>
               </Pressable>
             }
           />
-          <Pressable style={[styles.coverEditButton, !showsCover && styles.coverEditButtonNoCover]} onPress={() => setOpenPanel('cover')}>
-            <Text style={styles.editIconOnCover}>✎</Text>
-          </Pressable>
+          {/* Where ProfileCover's own buttons would be: 8pt down, 18pt in. A
+              see-through circle on a photo, a white one on the plain page. */}
+          <View style={styles.coverEditButton}>
+            <IconButton
+              name="edit"
+              variant={showsCover ? 'overlay' : 'surface'}
+              accessibilityLabel="Change cover photo"
+              onPress={() => setOpenPanel('cover')}
+            />
+          </View>
         </View>
 
         <View style={[styles.content, showsCover && styles.contentWithCover]}>
-          <View style={styles.nameRow}>
-            <View>
+          <Pressable
+            style={styles.nameBlock}
+            onPress={() => setOpenPanel('nameUsername')}
+            accessibilityRole="button"
+            accessibilityLabel={`Name and username: ${draft.name}, @${draft.username}`}
+          >
+            <View style={styles.nameRow}>
               <Text style={styles.name}>{draft.name}</Text>
-              <Text style={styles.username}>@{draft.username}</Text>
+              <Icon name="edit" size={16} color={colors.textMuted} />
             </View>
-            <Pressable onPress={() => setOpenPanel('nameUsername')}>
-              <Text style={styles.editIcon}>✎</Text>
-            </Pressable>
-          </View>
-
-          <Pressable style={styles.fieldCard} onPress={() => setOpenPanel('homeCity')}>
-            <Text style={styles.fieldLabel}>Lives in</Text>
-            <View style={styles.fieldValueRow}>
-              <Text style={styles.fieldValue}>{homeCity ? `${homeCity.name}, ${homeCity.country}` : 'Choose a city'}</Text>
-              <Text style={styles.chevron}>›</Text>
-            </View>
+            <Text style={styles.username}>@{draft.username}</Text>
           </Pressable>
 
-          <Pressable style={styles.fieldCard} onPress={() => setOpenPanel('dreamTrip')}>
-            <Text style={styles.fieldLabel}>Dream trip</Text>
-            <View style={styles.fieldValueRow}>
-              <Text style={styles.fieldValue}>{dreamTripCity ? `${dreamTripCity.name}, ${dreamTripCity.country}` : 'Not set'}</Text>
-              <Text style={styles.chevron}>›</Text>
-            </View>
-          </Pressable>
+          <Field
+            label="Lives in"
+            value={homeCity ? `${homeCity.name}, ${homeCity.country}` : undefined}
+            placeholder="Choose a city"
+            onPress={() => setOpenPanel('homeCity')}
+          />
 
-          <Pressable style={styles.statusCard} onPress={() => setOpenPanel('status')}>
-            <View style={styles.statusTopRow}>
-              <Text style={styles.statusLabel}>
-                {status.kind === 'home' ? '🏠 HOME' : status.kind === 'traveling' ? '✈ TRAVELING' : '🗓 PLANNING'}
-              </Text>
-              <Text style={styles.chevron}>›</Text>
+          <Field
+            label="Dream trip"
+            value={dreamTripCity ? `${dreamTripCity.name}, ${dreamTripCity.country}` : undefined}
+            placeholder="Not set"
+            onPress={() => setOpenPanel('dreamTrip')}
+          />
+
+          {/* The status, as a little boarding pass: what it is on top, and below
+              the dashed tear-off line, what each audience sees. */}
+          <Pressable
+            style={styles.field}
+            onPress={() => setOpenPanel('status')}
+            accessibilityRole="button"
+            accessibilityLabel={`Status: ${STATUS_LABEL[status.kind]}`}
+          >
+            <View style={styles.fieldRow}>
+              <View style={styles.fieldText}>
+                <Text style={styles.statusLabel}>{STATUS_LABEL[status.kind]}</Text>
+                {status.kind !== 'home' && (
+                  <Text style={styles.fieldValue}>
+                    {status.city}, {status.country}
+                  </Text>
+                )}
+              </View>
+              <Icon name="forward" size={18} color={colors.textMuted} />
             </View>
-            {status.kind !== 'home' && (
-              <Text style={styles.statusCity}>
-                {status.city}, {status.country}
-              </Text>
-            )}
             <View style={styles.perforation} />
             <Text style={styles.statusPreviewLine}>Close friends see: {closeFriendsPreview ?? 'Nothing'}</Text>
             <Text style={styles.statusPreviewLine}>Everyone sees: {everyonePreview ?? 'Nothing'}</Text>
           </Pressable>
 
-          <View style={styles.bioCard}>
-            <View style={styles.fieldLabelRow}>
-              <Text style={styles.fieldLabel}>
-                Bio <Text style={styles.counterText}>{draft.bio?.length ?? 0}/150</Text>
-              </Text>
-              <Pressable onPress={() => setOpenPanel('bio')}>
-                <Text style={styles.editIcon}>✎</Text>
-              </Pressable>
+          <Pressable style={styles.field} onPress={() => setOpenPanel('bio')} accessibilityRole="button" accessibilityLabel="Bio">
+            <View style={styles.fieldRow}>
+              <Text style={styles.fieldLabel}>Bio · {draft.bio?.length ?? 0}/150</Text>
+              <Icon name="forward" size={18} color={colors.textMuted} />
             </View>
-            <Text style={styles.bioText}>{draft.bio || 'Add a bio'}</Text>
-          </View>
+            <Text style={[styles.bioText, !draft.bio && styles.placeholder]}>{draft.bio || 'Add a bio'}</Text>
+          </Pressable>
 
-          <Pressable style={styles.fieldCard} onPress={() => setOpenPanel('interests')}>
-            <View style={styles.fieldLabelRow}>
+          <Pressable
+            style={styles.field}
+            onPress={() => setOpenPanel('interests')}
+            accessibilityRole="button"
+            accessibilityLabel="Interests"
+          >
+            <View style={styles.fieldRow}>
               <Text style={styles.fieldLabel}>Interests</Text>
-              <Text style={styles.editLink}>Edit ›</Text>
+              <Icon name="forward" size={18} color={colors.textMuted} />
             </View>
             <View style={styles.chipRow}>
               <InterestChipRow ids={draft.interestIds} />
@@ -295,6 +355,12 @@ function EditProfileForm({ profile }: { profile: Profile }) {
           {!!saveError && <Text style={styles.saveError}>{saveError}</Text>}
         </View>
       </ScrollView>
+
+      {/* The one black button on the screen, across the bottom. Faded until
+          something has changed and everything is valid. */}
+      <View style={styles.bottomBar}>
+        <Button label={isSaving ? 'Saving…' : 'Save'} size="large" align="stretch" disabled={!canSave} onPress={handleSave} />
+      </View>
 
       <EditCoverPanel
         visible={openPanel === 'cover'}
@@ -379,204 +445,165 @@ function EditProfileForm({ profile }: { profile: Profile }) {
 }
 
 const styles = StyleSheet.create({
+  // The warm canvas, the same as Profile, so the avatar's page-coloured ring
+  // (ProfileCover's AVATAR_RING) matches the page here too.
   screen: {
-    paddingTop: TOP_BUFFER,
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.canvas,
   },
   loading: {
-    padding: 24,
+    padding: spacing.xl,
     textAlign: 'center',
-    color: 'gray',
+    fontSize: type.body,
+    color: colors.textMuted,
   },
+  // No line under it: the page carries on from the header (rule 7, no dividers).
   topBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#eee',
-  },
-  topBarAction: {
-    fontSize: 15,
-    color: '#555',
+    paddingHorizontal: spacing.page,
+    paddingTop: TOP_BUFFER,
+    paddingBottom: spacing.sm,
   },
   topBarTitle: {
-    fontSize: 16,
-    fontWeight: 'bold',
-  },
-  saveAction: {
-    color: '#2A9D8F',
+    fontSize: type.heading,
     fontWeight: '700',
+    color: colors.text,
   },
-  saveActionDisabled: {
-    color: '#bbb',
+  topBarSpacer: {
+    width: 40,
   },
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: spacing.xl,
   },
   coverWrapper: {
     position: 'relative',
   },
   coverEditButton: {
     position: 'absolute',
-    top: 12,
-    right: 12,
-    width: 32,
-    height: 32,
-    borderRadius: 16,
-    backgroundColor: 'rgba(0, 0, 0, 0.35)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  coverEditButtonNoCover: {
-    backgroundColor: '#eee',
-  },
-  editIconOnCover: {
-    color: '#fff',
-    fontSize: 14,
+    top: TOP_BUFFER,
+    right: spacing.page,
   },
   avatarPressable: {
     position: 'relative',
   },
+  // A white circle with a line-icon camera, ringed in the page colour so it
+  // reads as sitting on top of the avatar.
   cameraBadge: {
     position: 'absolute',
     right: 0,
     bottom: 0,
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#fff',
-    borderWidth: 1,
-    borderColor: '#ddd',
+    width: 30,
+    height: 30,
+    borderRadius: radius.round,
+    backgroundColor: colors.card,
+    borderWidth: 2,
+    borderColor: colors.canvas,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  cameraBadgeIcon: {
-    fontSize: 13,
-  },
-  // Spacing and type sizes now come from src/theme.ts where there's a close
-  // token (docs/design/implementation-plan.md, step 6). Colour and border
-  // stay as they were: "hairline on white instead of a grey fill" is one of
-  // the team's still-undecided design calls, not something to jump ahead of
-  // one screen at a time.
+  // 18pt margins; stacked fields 12pt apart (docs/design/README.md, rule 10).
   content: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xl,
+    paddingHorizontal: spacing.page,
+    paddingTop: spacing.md,
     paddingBottom: spacing.xl,
     gap: spacing.md,
   },
-  // AVATAR_OVERLAP (profile-cover.tsx) + the page padding above -- same sum
+  // AVATAR_OVERLAP (profile-cover.tsx) + the gap above -- same sum
   // profile.tsx and user/[id].tsx use for their own contentWithCover.
   contentWithCover: {
-    paddingTop: spacing.xl + AVATAR_OVERLAP,
+    paddingTop: spacing.md + AVATAR_OVERLAP,
+  },
+  nameBlock: {
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+    marginBottom: spacing.sm,
   },
   nameRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.sm,
   },
   name: {
     fontSize: type.title,
-    fontWeight: 'bold',
-    textAlign: 'center',
+    fontWeight: '800',
+    letterSpacing: letterSpacing.title,
+    color: colors.text,
   },
   username: {
-    color: 'gray',
-    textAlign: 'center',
+    fontSize: type.label,
+    color: colors.textMuted,
   },
-  editIcon: {
-    fontSize: 16,
-    color: '#555',
+  // A white field with a hairline on the canvas, like the search field.
+  // Fields hold two lines, so they take the card radius rather than a pill's.
+  field: {
+    backgroundColor: colors.card,
+    borderWidth: borderWidth.hairline,
+    borderColor: colors.hairline,
+    borderRadius: radius.photoCard,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    gap: spacing.xs,
   },
-  fieldCard: {
-    padding: spacing.md,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#eee',
+  fieldRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  fieldText: {
+    flex: 1,
+    gap: 2,
   },
   fieldLabel: {
+    flexShrink: 1,
     fontSize: type.label,
-    color: '#888',
-  },
-  fieldLabelRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 6,
-  },
-  fieldValueRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 2,
+    color: colors.textMuted,
   },
   fieldValue: {
     fontSize: type.body,
     fontWeight: '600',
+    color: colors.text,
   },
-  editLink: {
-    fontSize: type.label,
-    color: '#2A9D8F',
-    fontWeight: '600',
-  },
-  chevron: {
-    fontSize: 16,
-    color: '#aaa',
-  },
-  statusCard: {
-    padding: spacing.md,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#eee',
-  },
-  statusTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+  placeholder: {
+    fontWeight: '400',
+    color: colors.textMuted,
   },
   statusLabel: {
-    fontSize: type.label,
-    fontWeight: 'bold',
-    color: '#555',
-  },
-  statusCity: {
     fontSize: type.body,
-    fontWeight: '600',
-    marginTop: 4,
+    fontWeight: '700',
+    color: colors.text,
   },
   perforation: {
-    borderTopWidth: 1,
+    borderTopWidth: borderWidth.hairline,
     borderStyle: 'dashed',
-    borderTopColor: '#ddd',
-    marginVertical: 10,
+    borderTopColor: colors.hairline,
+    marginVertical: spacing.sm,
   },
   statusPreviewLine: {
-    fontSize: type.small,
-    color: '#888',
-  },
-  bioCard: {
-    padding: spacing.md,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#eee',
-  },
-  counterText: {
-    color: '#aaa',
+    fontSize: type.label,
+    color: colors.textMuted,
   },
   bioText: {
-    fontSize: 14,
+    fontSize: type.body,
+    lineHeight: lineHeight.body,
+    color: colors.text,
   },
   chipRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: spacing.sm,
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
   },
   saveError: {
-    color: '#e53e3e',
-    fontSize: 13,
+    fontSize: type.label,
+    color: colors.roseText,
     textAlign: 'center',
+  },
+  bottomBar: {
+    paddingHorizontal: spacing.page,
+    paddingVertical: spacing.sm,
+    backgroundColor: colors.canvas,
   },
 });

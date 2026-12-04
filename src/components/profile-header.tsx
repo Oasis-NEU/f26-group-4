@@ -1,16 +1,20 @@
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
+import { Button } from '@/components/ui';
+import { useShareProfile } from '@/components/use-share-profile';
 // THEME CODE -- design system. See the note above the styles at the bottom.
-import { colors, radius, spacing, type } from '@/theme';
+import { colors, letterSpacing, spacing, type } from '@/theme';
 
 import { formatStatusText } from '@/utils/status-text';
 import type { Profile, VisibleTravelStatus } from '@/types/profile';
 
-// Shows who this profile belongs to: name, username, where they live, and
-// their travel status (already privacy-trimmed by the caller -- see
-// getVisibleStatus in services/users.ts). Shows "Edit profile" on your own
-// profile, or "Follow"/"Following" + Share on someone else's.
+// Shows who this profile belongs to: name, username, where they live, their
+// dream trip, and their travel status (already privacy-trimmed by the caller --
+// see getVisibleStatus in services/users.ts). Under that, two half-width
+// buttons: "Edit profile" + "Share profile" on your own profile, or
+// "Follow"/"Following" + "Share profile" on someone else's (with the bell
+// after them once you follow). Sharing is handled here, by useShareProfile.
 // The avatar itself is rendered by the caller, overlapping ProfileCover --
 // see ProfileCover's `avatar` prop.
 
@@ -26,8 +30,14 @@ type ProfileHeaderProps = {
   followState?: 'none' | 'following' | 'requested';
   onEditPress?: () => void; // called when "Edit profile" is tapped
   onFollowPress?: () => void; // called when "Follow"/"Following" is tapped
-  onSharePress?: () => void; // called when "Share" is tapped
   notifyBell?: ReactNode; // the NotifyBell, rendered next to Following when the caller has it ready
+};
+
+// The same emoji Edit profile's status panel uses for each kind.
+const STATUS_EMOJI: Record<VisibleTravelStatus['kind'], string> = {
+  home: '🏠',
+  traveling: '✈️',
+  planning: '🗓️',
 };
 
 export function ProfileHeader({
@@ -39,41 +49,61 @@ export function ProfileHeader({
   followState = 'none',
   onEditPress,
   onFollowPress,
-  onSharePress,
   notifyBell,
 }: ProfileHeaderProps) {
   const isFollowing = followState === 'following';
   const followLabel = followState === 'following' ? 'Following' : followState === 'requested' ? 'Requested' : 'Follow';
-  const pill = formatStatusText(visibleStatus);
+  const statusText = formatStatusText(visibleStatus);
+  const shareProfile = useShareProfile();
+
+  // "🇺🇸 Lives in Boston · 💭 Dream trip: Kyoto, Japan" -- one grey line, flag
+  // first, the way a place's location line reads (docs/design/screens.md).
+  const meta = [
+    homeCity ? `${homeCity.flag ? `${homeCity.flag} ` : ''}Lives in ${homeCity.name}` : null,
+    dreamTrip ? `💭 Dream trip: ${dreamTrip}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <View style={styles.container}>
       <Text style={styles.name}>{profile.name}</Text>
       <Text style={styles.username}>@{profile.username}</Text>
 
-      {homeCity && (
-        <Text>
-          Lives in {homeCity.name} {homeCity.flag}
+      {!!meta && <Text style={styles.meta}>{meta}</Text>}
+      {!!statusText && !!visibleStatus && (
+        <Text style={styles.status}>
+          {STATUS_EMOJI[visibleStatus.kind]} {statusText}
         </Text>
       )}
-      {!!dreamTrip && <Text style={styles.statusPill}>Dream trip · {dreamTrip}</Text>}
-      {pill && <Text style={styles.statusPill}>{pill}</Text>}
 
-      {isOwnProfile ? (
-        <Pressable onPress={onEditPress} style={[styles.secondaryButton, styles.standaloneButton]}>
-          <Text>Edit profile</Text>
-        </Pressable>
-      ) : (
-        <View style={styles.buttonRow}>
-          <Pressable onPress={onFollowPress} style={followState === 'none' ? styles.primaryButton : styles.secondaryButton}>
-            <Text style={followState === 'none' ? styles.primaryButtonText : styles.secondaryButtonText}>{followLabel}</Text>
-          </Pressable>
-          {isFollowing && notifyBell}
-          <Pressable onPress={onSharePress} style={styles.secondaryButton}>
-            <Text>Share</Text>
-          </Pressable>
+      {/* Two half-width buttons in the smaller size, so they sit under the
+          name instead of taking over the page. Follow is the one black button
+          on someone else's profile; once you follow them it turns pale, like
+          every other secondary button (docs/design/components.md#buttons). */}
+      <View style={styles.buttonRow}>
+        <View style={styles.button}>
+          {isOwnProfile ? (
+            <Button label="Edit profile" variant="secondary" align="stretch" onPress={onEditPress} />
+          ) : (
+            <Button
+              label={followLabel}
+              variant={followState === 'none' ? 'primary' : 'secondary'}
+              align="stretch"
+              onPress={onFollowPress}
+            />
+          )}
         </View>
-      )}
+        <View style={styles.button}>
+          <Button
+            label={shareProfile.copied ? 'Link copied' : 'Share profile'}
+            variant="secondary"
+            align="stretch"
+            onPress={() => shareProfile.share(profile, !!isOwnProfile)}
+          />
+        </View>
+        {!isOwnProfile && isFollowing && notifyBell}
+      </View>
     </View>
   );
 }
@@ -91,55 +121,42 @@ export function ProfileHeader({
 const styles = StyleSheet.create({
   container: {
     alignItems: 'center',
-    gap: 4,
+    gap: spacing.xs,
   },
+  // A person's name is set like a place's name: 22pt, extra-bold and tight.
   name: {
-    fontWeight: 'bold',
-    fontSize: 20,
-    letterSpacing: -0.6,
+    fontSize: type.title,
+    fontWeight: '800',
+    letterSpacing: letterSpacing.title,
     color: colors.text,
+    textAlign: 'center',
   },
   username: {
     fontSize: type.label,
     color: colors.textMuted,
   },
-  statusPill: {
+  meta: {
     marginTop: spacing.xs,
-    fontSize: type.small,
+    fontSize: type.label,
     color: colors.textMuted,
+    textAlign: 'center',
+  },
+  // In ink rather than grey: where someone is right now is the news here.
+  status: {
+    fontSize: type.label,
+    fontWeight: '600',
+    color: colors.text,
+    textAlign: 'center',
   },
   buttonRow: {
+    alignSelf: 'stretch',
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    marginTop: spacing.sm,
+    marginTop: spacing.md,
   },
-  // The one filled-black button in this file -- "Follow" is the main action on
-  // someone else's profile, and black-fill-with-white-text is how this design
-  // system marks the primary action (see colors.textOnDark).
-  primaryButton: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.round,
-    backgroundColor: colors.ink,
-  },
-  primaryButtonText: {
-    color: colors.textOnDark,
-    fontWeight: '600',
-  },
-  // Pale blue fill, same treatment as every other secondary button ("Remove",
-  // "Cancel") -- nothing in this design system is outlined.
-  secondaryButton: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radius.round,
-    backgroundColor: colors.secondaryFill,
-  },
-  standaloneButton: {
-    marginTop: spacing.sm,
-  },
-  secondaryButtonText: {
-    color: colors.secondaryText,
-    fontWeight: '600',
+  // Each button takes an equal share of the row.
+  button: {
+    flex: 1,
   },
 });

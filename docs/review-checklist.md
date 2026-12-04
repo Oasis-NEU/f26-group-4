@@ -322,11 +322,12 @@ Worth knowing before anyone reviews this as "finished":
 - **The tiles aren't personalised yet**, which is the point of them. They're
   ordered by how many places each one has. The TODO in `suggestions.ts` says
   what ranking by the person's own interests needs.
-- **Vibe tiles read a bit oddly.** "Skiers in France" comes out of the same
-  `describeRules()` that collections use, and the vibe tags are audience words
-  (solo, skiers, groups) rather than activities. Place-type tiles ("Cafes in
-  France") read better and win ties for that reason, but the wording is worth
-  a look.
+- **Vibe tiles used to read oddly** ("Skiers in France"), because the vibe
+  tags are audience words (solo, skiers, groups) rather than activities. Fixed:
+  `describeRules()` now gives each starter tag its own title words
+  (`VIBE_TITLES` in `collection-rules.ts`: "Skiing in France", "Date spots in
+  Italy"), and tags people add fall back to the tag itself. Two tags that end
+  up with the same words ("skiers" and "skiing") share one tile.
 - **The tiles don't respond to the search box.** The old Explore page filtered
   its tiles as you typed. The search box now filters the places underneath
   instead, and having the tiles vanish as you typed would be odd -- but it does

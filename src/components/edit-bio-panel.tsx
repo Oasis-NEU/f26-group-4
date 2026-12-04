@@ -1,6 +1,8 @@
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { EditPanelSheet } from '@/components/edit-panel-sheet';
+import { textFieldStyles } from '@/components/text-field-styles';
+import { colors, spacing, type } from '@/theme';
 
 const MAX_LENGTH = 150;
 
@@ -11,15 +13,19 @@ type EditBioPanelProps = {
   onChange: (bio: string) => void;
 };
 
+// The bio box is a white field with a hairline like every other text box,
+// with rounded-card corners because it holds a paragraph.
 export function EditBioPanel({ visible, onClose, bio, onChange }: EditBioPanelProps) {
   return (
     <EditPanelSheet visible={visible} title="Bio" onClose={onClose}>
       <Text style={styles.prompt}>What should people know about how you travel?</Text>
       <TextInput
-        style={styles.input}
+        style={[textFieldStyles.field, textFieldStyles.multiline]}
         value={bio}
         onChangeText={(text) => onChange(text.slice(0, MAX_LENGTH))}
         placeholder="Tell people about your travel style..."
+        placeholderTextColor={colors.textMuted}
+        accessibilityLabel="Bio"
         multiline
         maxLength={MAX_LENGTH}
       />
@@ -34,25 +40,16 @@ export function EditBioPanel({ visible, onClose, bio, onChange }: EditBioPanelPr
 
 const styles = StyleSheet.create({
   prompt: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 12,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ccc',
-    borderRadius: 10,
-    padding: 12,
-    minHeight: 100,
-    fontSize: 15,
-    textAlignVertical: 'top',
+    fontSize: type.body,
+    color: colors.textMuted,
+    marginBottom: spacing.md,
   },
   counterRow: {
     alignItems: 'flex-end',
-    marginTop: 6,
+    marginTop: spacing.xs,
   },
   counter: {
-    fontSize: 12,
-    color: '#888',
+    fontSize: type.small,
+    color: colors.textMuted,
   },
 });

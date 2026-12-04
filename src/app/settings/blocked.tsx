@@ -1,8 +1,12 @@
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
+import { LargeTitleHeader } from '@/components/large-title-header';
+import { Button } from '@/components/ui';
 import { useProfilesByIds } from '@/hooks/use-profiles';
 import { useSettings, useUnblockUser } from '@/hooks/use-settings';
+import { colors, spacing, type } from '@/theme';
 import type { Profile } from '@/types/profile';
 
 const NO_IDS: string[] = [];
@@ -20,69 +24,71 @@ export default function BlockedScreen() {
   const isLoading = settings.isPending || profiles.isPending || profiles.isPlaceholderData;
 
   return (
-    <View style={styles.screen}>
+    <SafeAreaView edges={['top']} style={styles.screen}>
       <FlatList
         data={blocked}
         keyExtractor={(profile) => profile.id}
         contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          <View style={styles.header}>
+            <LargeTitleHeader title="Blocked accounts" fallbackHref="/settings" />
+          </View>
+        }
         ListEmptyComponent={isLoading ? undefined : <Text style={styles.empty}>You haven&apos;t blocked anyone.</Text>}
         renderItem={({ item }) => (
           <View style={styles.row}>
             <Avatar name={item.name} username={item.username} uri={item.profilePicture} userId={item.id} avatarHue={item.avatarHue} size={44} />
             <View style={styles.rowText}>
-              <Text style={styles.name}>{item.name}</Text>
-              <Text style={styles.username}>@{item.username}</Text>
+              <Text style={styles.name} numberOfLines={1}>
+                {item.name}
+              </Text>
+              <Text style={styles.username} numberOfLines={1}>
+                @{item.username}
+              </Text>
             </View>
-            <Pressable style={styles.unblockButton} onPress={() => unblock.mutate(item.id)}>
-              <Text style={styles.unblockText}>Unblock</Text>
-            </Pressable>
+            <Button label="Unblock" variant="secondary" onPress={() => unblock.mutate(item.id)} />
           </View>
         )}
       />
-    </View>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: colors.canvas,
   },
   list: {
-    padding: 16,
+    paddingHorizontal: spacing.page,
+    paddingBottom: spacing.section,
+  },
+  header: {
+    marginBottom: spacing.md,
   },
   empty: {
-    color: 'gray',
+    fontSize: type.body,
+    color: colors.textMuted,
     textAlign: 'center',
-    paddingVertical: 24,
+    paddingVertical: spacing.xl,
   },
+  // No lines between people: 12pt above and below each row keeps them apart.
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    gap: spacing.md,
+    paddingVertical: spacing.md,
   },
   rowText: {
     flex: 1,
   },
   name: {
-    fontWeight: '600',
+    fontSize: type.body,
+    fontWeight: '700',
+    color: colors.text,
   },
   username: {
-    color: 'gray',
-    fontSize: 13,
-  },
-  unblockButton: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#ccc',
-  },
-  unblockText: {
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: type.label,
+    color: colors.textMuted,
   },
 });

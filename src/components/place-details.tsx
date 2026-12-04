@@ -1,4 +1,4 @@
-import { ReviewPhotoViewer } from '@/components/review-photo-viewer';
+import { PostPreview } from '@/components/post-preview';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { type ComponentRef, useRef, useState } from 'react';
@@ -11,7 +11,7 @@ import { Place } from '@/types/place';
 import { getCountryFlag } from '@/utils/country-flags';
 import { colors, radius, spacing, TOP_BUFFER, type } from '@/theme';
 import { RatingBadge, Tag } from '@/components/ui';
-import { useForYouRating } from '@/hooks/use-for-you';
+import { YourRatingBadge } from '@/components/your-rating-badge';
 
 // Shows everything about one place. The screen (src/app/(tabs)/(profile,map,explore,saved)/place/[id].tsx) finds the
 // place and hands it here; this component only displays what it's given.
@@ -27,10 +27,28 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
   const jumpOnLayout = useRef(startAtReviews);
   const [openedReviewId, setOpenedReviewId] = useState<string>();
   const reviews = place.reviews ?? [];
-  const headerPhoto = reviews
-    .flatMap((review) => review.media)
-    .find((media) => media.type === 'photo' && media.url.trim());
-  const [failedHeaderUrl, setFailedHeaderUrl] = useState<string>();
+  // The posts strip: reviews with something to look at. A rating on its own (from tapping
+  // the "You" badge) still counts in the average, but there's nothing in it to show.
+  const posts = reviews.filter(
+    (review) => !!review.reviewText?.trim() || review.media.some((item) => item.type === 'photo' && item.url.trim()),
+  );
+  const openedReview = posts.find((review) => review.id === openedReviewId);
+
+  // The photo across the top: the place's cover, then every photo people posted, newest
+  // first. That's the same one the Map's pin and preview card and the Explore card lead
+  // with, so the photo you tapped is the one you land on. It used to look only inside the
+  // reviews, oldest first, so a place whose photo is its cover opened on "No photos yet".
+  // A photo that won't load is skipped for the next one.
+  const headerPhotos = [
+    ...new Set(
+      [place.coverImage, ...place.media.filter((item) => item.type === 'photo').map((item) => item.url)].filter(
+        (url) => url.trim() !== '',
+      ),
+    ),
+  ];
+  const [failedHeaderUrls, setFailedHeaderUrls] = useState<string[]>([]);
+  const headerPhotoUrl = headerPhotos.find((url) => !failedHeaderUrls.includes(url));
+  const headerCaption = place.media.find((item) => item.url === headerPhotoUrl)?.caption?.trim();
 
 
   // Whether the place is saved. It comes from the shared list of saved ids, so
@@ -38,10 +56,6 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
   // TODO: tapping it should open the "save to collection" sheet instead of just toggling.
   const isBookmarked = useIsSaved(place.id);
   const toggleSave = useToggleSave();
-  // What we think YOU would rate it, or why we can't say yet. The badge is
-  // always drawn: greyed out with a dash when there's no number, because a
-  // badge that disappears looks broken. See src/lib/for-you-rating.ts.
-  const forYou = useForYouRating(place);
   const { showSavePrompt } = useSavePrompt();
 
   // Some sizes depend on how big the phone is, so they have to be measured
@@ -125,19 +139,19 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
   return (
     <ScrollView ref={scroll} style={styles.page}>
       <View style={[styles.coverBlock, { height: coverHeight }]}>
-        {headerPhoto && headerPhoto.url !== failedHeaderUrl ? (
+        {headerPhotoUrl ? (
           <Image
-            source={{ uri: headerPhoto.url }}
-            recyclingKey={headerPhoto.url}
+            source={{ uri: headerPhotoUrl }}
+            recyclingKey={headerPhotoUrl}
             style={StyleSheet.absoluteFill}
             contentFit="cover"
-            accessibilityLabel={headerPhoto.caption?.trim() || `Photo of ${place.name} from a review`}
+            accessibilityLabel={headerCaption || `Photo of ${place.name}`}
             accessible
-            onError={() => setFailedHeaderUrl(headerPhoto.url)}
+            onError={() => setFailedHeaderUrls((failed) => [...failed, headerPhotoUrl])}
           />
         ) : (
           <Text style={styles.placeholderLabel}>
-            {headerPhoto ? 'Photo unavailable' : 'No photos yet'}
+            {headerPhotos.length > 0 ? 'Photo unavailable' : 'No photos yet'}
           </Text>
         )}
 
@@ -203,11 +217,9 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
               <RatingBadge variant="friends" rating={place.friendsRating} />
             )}
 
-            <RatingBadge
-              variant="forYou"
-              rating={forYou.kind === 'rating' ? forYou.value : undefined}
-              hint={forYou.kind === 'needsMoreInfo' ? forYou.reason : undefined}
-            />
+            {/* Your own rating once you've given one, otherwise the app's
+                guess. Tapping it lets you rate the place. */}
+            <YourRatingBadge place={place} />
           </View>
         </View>
 
@@ -263,54 +275,48 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
       >
         <Text accessibilityRole="header" style={styles.sectionHeadingWide}>Posts</Text>
 
-        {reviews.length === 0 ? (
+        {posts.length === 0 ? (
           <Text style={styles.emptyText}>No posts yet.</Text>
         ) : (
           <ScrollView horizontal contentContainerStyle={styles.postStrip} showsHorizontalScrollIndicator>
-            {reviews.map((review) => {
+            {posts.map((review) => {
               const photo = review.media.find((item) => item.type === 'photo' && item.url.trim());
+              const text = review.reviewText?.trim() ?? '';
               return (
-                <View key={review.id} style={[styles.postCard, { width: postWidth }]}>
-                  <Pressable
-                    style={styles.postImage}
-                    disabled={!photo}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Open photos by ${review.profileName}`}
-                    onPress={() => setOpenedReviewId(review.id)}
-                  >
+                // The whole tile opens a preview of the post (PostPreview), with or without a photo.
+                <Pressable
+                  key={review.id}
+                  style={({ pressed }) => [styles.postCard, { width: postWidth }, pressed && styles.postPressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open the post by ${review.profileName}`}
+                  onPress={() => setOpenedReviewId(review.id)}
+                >
+                  <View style={styles.postImage}>
                     {photo ? (
                       <Image source={{ uri: photo.url }} style={StyleSheet.absoluteFill} contentFit="cover" />
                     ) : (
-                      <Text style={styles.placeholderLabel}>No photo</Text>
+                      // No photo: the words are the post, so they go where the photo would.
+                      <Text style={styles.postQuote} numberOfLines={5}>
+                        {text}
+                      </Text>
                     )}
-                  </Pressable>
-                  <Text
-                    style={styles.postAuthor}
-                    accessibilityRole="link"
-                    onPress={() => {
-                      if (review.authorId) {
-                        router.push({ pathname: '/user/[id]', params: { id: review.authorId } });
-                      }
-                    }}
-                  >{review.profileName}</Text>
+                  </View>
+                  <Text style={styles.postAuthor} numberOfLines={1}>
+                    {review.profileName}
+                  </Text>
                   <Text style={styles.postRating}>
                     <Text style={styles.starPost}>★</Text> {review.rating} / 5
                   </Text>
-                  {!!review.reviewText?.trim() && (
-                    <Text style={styles.postText} numberOfLines={3}>{review.reviewText}</Text>
+                  {!!photo && text !== '' && (
+                    <Text style={styles.postText} numberOfLines={3}>{text}</Text>
                   )}
-                </View>
+                </Pressable>
               );
             })}
           </ScrollView>
         )}
-        {openedReviewId && (
-          <ReviewPhotoViewer
-            key={openedReviewId}
-            reviews={reviews}
-            initialReviewId={openedReviewId}
-            onClose={() => setOpenedReviewId(undefined)}
-          />
+        {openedReview && (
+          <PostPreview key={openedReview.id} review={openedReview} onClose={() => setOpenedReviewId(undefined)} />
         )}
       </View>
     </ScrollView>
@@ -467,6 +473,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: spacing.xs,
+  },
+  postPressed: {
+    opacity: 0.7,
+  },
+  // A post without a photo: its words, sitting where the photo would be.
+  postQuote: {
+    alignSelf: 'stretch',
+    padding: spacing.md,
+    fontSize: type.label,
+    lineHeight: 18,
+    color: colors.text,
   },
   postAuthor: {
     fontWeight: '600',

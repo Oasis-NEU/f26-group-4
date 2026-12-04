@@ -35,9 +35,9 @@ export type Suggestion = {
   coverImage: string;
   placeCount: number;
 
-  // What the theme is built on. Only used for ordering: "Cafes in France"
-  // reads more like something you'd tap than "Skiers in France", so a kind of
-  // place wins a tie against a vibe.
+  // What the theme is built on. Only used for ordering: a kind of place
+  // ("Cafes in France") wins a tie against a vibe ("Skiing in France"), since
+  // it's the more concrete thing to tap.
   kind: 'place-type' | 'vibe';
 };
 
@@ -84,7 +84,8 @@ function buildGroups(places: Place[]): Map<string, Group> {
       place,
     );
 
-    // "Adventure in France" -- a vibe, somewhere. A place has several of
+    // "Skiing in France" -- a vibe, somewhere (describeRules turns the tag
+    // "skiers" into "Skiing"). A place has several of
     // these, so it can turn up under more than one tile. That's fine: they're
     // shortcuts, not folders.
     for (const tag of place.suitedFor) {
@@ -99,6 +100,58 @@ function buildGroups(places: Place[]): Map<string, Group> {
   }
 
   return groups;
+}
+
+// Adds what's in `extra` to `list`, without repeats.
+function union(list: string[] | undefined, extra: string[] | undefined): string[] {
+  return [...new Set([...(list ?? []), ...(extra ?? [])])];
+}
+
+// The groups by title, since a row with the same words on two tiles just looks
+// broken.
+//
+// Two tags that mean the same thing describe themselves the same way on
+// purpose: "skiers" and "skiing" both read "Skiing in France". Those become one
+// tile with the places from both, and its rules list both tags, which the feed
+// treats as "either" (see the matching rule in collection-rules.ts).
+//
+// A kind of place and a vibe can't be merged like that, because those two
+// groups narrow each other instead of adding up: "museum" AND "museums" would
+// only match places that are both. So if one of each ends up with the same
+// words, the first is kept, as before.
+function mergeSameTitles(groups: Map<string, Group>): Map<string, { key: string; group: Group }> {
+  const byTitle = new Map<string, { key: string; group: Group }>();
+
+  for (const [key, group] of groups) {
+    // Worked out from this group's own rules, before any merging: describing
+    // the merged rules would say "Skiing · Skiing in France".
+    const title = describeRules(group.rules);
+    const existing = byTitle.get(title);
+
+    if (existing === undefined) {
+      byTitle.set(title, { key, group: { ...group, places: [...group.places] } });
+      continue;
+    }
+
+    if (existing.group.kind !== group.kind) {
+      continue;
+    }
+
+    existing.group.rules = {
+      ...existing.group.rules,
+      placeTypes: union(existing.group.rules.placeTypes, group.rules.placeTypes),
+      vibes: union(existing.group.rules.vibes, group.rules.vibes),
+    };
+
+    // A place tagged with both only counts once.
+    for (const place of group.places) {
+      if (!existing.group.places.some((already) => already.id === place.id)) {
+        existing.group.places.push(place);
+      }
+    }
+  }
+
+  return byTitle;
 }
 
 // The best-rated place in a group, whose photo the tile uses -- so a tile
@@ -135,21 +188,9 @@ function bestRated(places: Place[]): Place {
 // Only this function changes when that happens. The tile, the row and the feed
 // don't care how the order was decided.
 export function buildSuggestions(places: Place[]): Suggestion[] {
-  const groups = buildGroups(places);
   const suggestions: Suggestion[] = [];
-  const titlesUsed: string[] = [];
 
-  for (const [key, group] of groups) {
-    const title = describeRules(group.rules);
-
-    // Two different groups can describe themselves the same way. Keep the
-    // first; a row with the same words on two tiles just looks broken.
-    if (titlesUsed.includes(title)) {
-      continue;
-    }
-
-    titlesUsed.push(title);
-
+  for (const [title, { key, group }] of mergeSameTitles(buildGroups(places))) {
     suggestions.push({
       id: key,
       title,

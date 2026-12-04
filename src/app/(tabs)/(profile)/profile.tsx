@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { router } from 'expo-router';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Avatar } from '@/components/avatar';
@@ -16,9 +16,9 @@ import { ProfileMap } from '@/components/profile-map';
 import { ProfilePosts, type ProfilePostSummary } from '@/components/profile-posts';
 import { ProfileSkeleton } from '@/components/profile-skeleton';
 import { ProfileStats } from '@/components/profile-stats';
-import { SectionHeading } from '@/components/ui';
+import { FilterPill, SectionHeading } from '@/components/ui';
 // THEME CODE -- design system. See profile-header.tsx for the convention.
-import { colors, spacing, TOP_BUFFER, type } from '@/theme';
+import { colors, lineHeight, spacing, type } from '@/theme';
 import { useProfileCity } from '@/hooks/use-cities';
 import { useCollectionsForProfile } from '@/hooks/use-collections';
 import {
@@ -40,6 +40,14 @@ import { getCountryFlag } from '@/utils/country-flags';
 // Profile tab: the signed-in user's own profile.
 
 type ProfileTab = 'collections' | 'map' | 'badges';
+
+// The switch between the bottom three views, drawn as filter pills: white with
+// a hairline when off, black when on (docs/design/components.md#filter-pills).
+const PROFILE_TABS: { tab: ProfileTab; label: string }[] = [
+  { tab: 'collections', label: 'Collections' },
+  { tab: 'map', label: 'Map' },
+  { tab: 'badges', label: 'Badges' },
+];
 
 const NO_IDS: string[] = [];
 
@@ -100,7 +108,7 @@ export default function ProfilePage() {
   const collections = collectionsQuery.data ?? [];
   const places = placesQuery.data ?? [];
 
-  const showsCover = hasVisibleCover(profile.coverMode, profile.coverImage, visibleStatus, dreamTripName);
+  const showsCover = hasVisibleCover(profile.coverMode, profile.coverImage, visibleStatus, dreamTripName, profile.coverIsDreamTrip);
 
   const postSummaries: ProfilePostSummary[] = reviews.map((review) => ({
     id: review.id,
@@ -126,15 +134,19 @@ export default function ProfilePage() {
   }
 
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
+    // No SafeAreaView here: the cover runs up under the status bar and keeps
+    // its own buttons clear of it (ProfileCover's `underStatusBar`).
+    <View style={styles.screen}>
       <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={!touchingMap}>
         <ProfileCover
           coverMode={profile.coverMode}
           coverImage={profile.coverImage}
+          coverIsDreamTrip={profile.coverIsDreamTrip}
           visibleStatus={visibleStatus}
           dreamTrip={dreamTripName}
           dreamTripCityId={profile.dreamTripCityId}
           isOwnProfile
+          underStatusBar
           pendingRequestCount={followRequests.length}
           avatar={
             <Avatar
@@ -151,25 +163,30 @@ export default function ProfilePage() {
         />
 
         <View style={[styles.content, showsCover && styles.contentWithCover]}>
-          <ProfileHeader
-            profile={profile}
-            homeCity={homeCity}
-            dreamTrip={dreamTripQuery.data ? `${dreamTripQuery.data.name}, ${dreamTripQuery.data.country}` : undefined}
-            visibleStatus={visibleStatus}
-            isOwnProfile
-            onEditPress={() => router.push('/edit-profile')}
-          />
+          {/* Who this is: name, where they are, the main button, the numbers,
+              the bio and interests. Closer together than the sections below,
+              so it reads as one block. */}
+          <View style={styles.intro}>
+            <ProfileHeader
+              profile={profile}
+              homeCity={homeCity}
+              dreamTrip={dreamTripQuery.data ? `${dreamTripQuery.data.name}, ${dreamTripQuery.data.country}` : undefined}
+              visibleStatus={visibleStatus}
+              isOwnProfile
+              onEditPress={() => router.push('/edit-profile')}
+            />
 
-          <ProfileStats
-            placesCount={reviews.length}
-            followersCount={followerCount}
-            followingCount={followingCount}
-            onPressFollowers={() => router.push({ pathname: '/connections/[id]', params: { id: userId, tab: 'followers' } })}
-            onPressFollowing={() => router.push({ pathname: '/connections/[id]', params: { id: userId, tab: 'following' } })}
-          />
+            <ProfileStats
+              placesCount={reviews.length}
+              followersCount={followerCount}
+              followingCount={followingCount}
+              onPressFollowers={() => router.push({ pathname: '/connections/[id]', params: { id: userId, tab: 'followers' } })}
+              onPressFollowing={() => router.push({ pathname: '/connections/[id]', params: { id: userId, tab: 'following' } })}
+            />
 
-          {profile.bio && <Text style={styles.bio}>{profile.bio}</Text>}
-          <ProfileInterests interests={interestNames} />
+            {!!profile.bio && <Text style={styles.bio}>{profile.bio}</Text>}
+            <ProfileInterests interests={interestNames} />
+          </View>
 
           <ProfileChecklist input={checklistInput} />
 
@@ -179,7 +196,9 @@ export default function ProfilePage() {
               {/* TODO: no full-grid "see all" screen yet -- this row is the only view for now. */}
             </View>
             {postSummaries.length > 0 ? (
-              <ProfilePosts posts={postSummaries} variant="horizontal" onPostPress={openPost} />
+              <View style={styles.bleed}>
+                <ProfilePosts posts={postSummaries} variant="horizontal" onPostPress={openPost} />
+              </View>
             ) : (
               <Text style={styles.message}>You haven&apos;t reviewed anywhere yet.</Text>
             )}
@@ -188,7 +207,12 @@ export default function ProfilePage() {
           {suggestedFriends.length > 0 && (
             <View style={styles.section}>
               <SectionHeading>Suggested friends</SectionHeading>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.friendsRow}>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.bleed}
+                contentContainerStyle={styles.friendsRow}
+              >
                 {suggestedFriends.map(({ profile: friend, reason }) => (
                   <FriendSuggestion
                     key={friend.id}
@@ -203,48 +227,41 @@ export default function ProfilePage() {
             </View>
           )}
 
-          <View style={styles.tabBar}>
-            {(['collections', 'map', 'badges'] as const).map((tab) => (
-              <Pressable
-                key={tab}
-                onPress={() => setActiveTab(tab)}
-                style={[styles.tabButton, activeTab === tab && styles.tabButtonActive]}
-              >
-                <Text style={[styles.tabLabel, activeTab === tab && styles.tabLabelActive]}>
-                  {tab === 'collections' ? 'Collections' : tab === 'map' ? 'Map' : 'Badges'}
-                </Text>
-              </Pressable>
-            ))}
+          <View style={styles.tabSection}>
+            <View style={styles.tabPills}>
+              {PROFILE_TABS.map(({ tab, label }) => (
+                <FilterPill key={tab} label={label} surface selected={activeTab === tab} onPress={() => setActiveTab(tab)} />
+              ))}
+            </View>
+
+            {activeTab === 'collections' &&
+              (collections.length > 0 ? (
+                <View style={styles.collectionsList}>
+                  {collections.map((collection, index) => (
+                    <CollectionCard
+                      key={collection.id}
+                      collection={collection}
+                      index={index}
+                      // Past a handful, full-size tiles turn a quick glance into a
+                      // long scroll -- shrink them so more fit without feeling chunky.
+                      compact={collections.length > 4}
+                      onPress={() => router.push({ pathname: '/collection/[id]', params: { id: collection.id } })}
+                    />
+                  ))}
+                </View>
+              ) : (
+                <Text style={styles.message}>No collections yet.</Text>
+              ))}
+
+            {activeTab === 'map' &&
+              (places.length > 0 ? (
+                <ProfileMap places={places} onOpenPlace={openPlace} onTouchingChange={setTouchingMap} />
+              ) : (
+                <Text style={styles.message}>No places on the map yet.</Text>
+              ))}
+
+            {activeTab === 'badges' && <ProfileBadges reviews={reviews} goals={profile.goals} profileId={userId} isOwnProfile />}
           </View>
-
-          {activeTab === 'collections' &&
-            (collections.length > 0 ? (
-              <View style={styles.collectionsList}>
-                {collections.map((collection, index) => (
-                  <CollectionCard
-                    key={collection.id}
-                    collection={collection}
-                    index={index}
-                    // Past a handful, full-size tiles turn a quick glance into a
-                    // long scroll -- shrink them so more fit without feeling chunky.
-                    compact={collections.length > 4}
-                    onPress={() => router.push({ pathname: '/collection/[id]', params: { id: collection.id } })}
-                  />
-                ))}
-              </View>
-            ) : (
-              <Text style={styles.message}>No collections yet.</Text>
-            ))}
-
-          {activeTab === 'map' &&
-            (places.length > 0 ? (
-              <ProfileMap places={places} onOpenPlace={openPlace} onTouchingChange={setTouchingMap} />
-            ) : (
-              <Text style={styles.message}>No places on the map yet.</Text>
-            ))}
-
-          {activeTab === 'badges' && <ProfileBadges reviews={reviews} goals={profile.goals} profileId={userId} isOwnProfile />}
-
         </View>
       </ScrollView>
 
@@ -263,26 +280,34 @@ export default function ProfilePage() {
           router.push({ pathname: '/user/[id]', params: { id: fromId } });
         }}
       />
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // The warm canvas behind the page (docs/design/README.md, rule 1).
   screen: {
-    paddingTop: TOP_BUFFER,
     flex: 1,
+    backgroundColor: colors.canvas,
   },
   scrollContent: {
     paddingBottom: spacing.xl,
   },
   container: {
-    padding: spacing.xl,
+    flex: 1,
+    padding: spacing.page,
     gap: spacing.lg,
+    backgroundColor: colors.canvas,
   },
+  // 18pt page margins, 24pt between sections (docs/design/README.md, rule 10).
+  // The name starts 12pt under the avatar.
   content: {
-    paddingHorizontal: spacing.xl,
+    paddingHorizontal: spacing.page,
     paddingBottom: spacing.xl,
-    paddingTop: spacing.xl,
+    paddingTop: spacing.md,
+    gap: spacing.xl,
+  },
+  intro: {
     gap: spacing.lg,
   },
   // Only when ProfileCover actually shows a band: extra top space so the
@@ -290,7 +315,7 @@ const styles = StyleSheet.create({
   // top of the name/username. No-cover profiles don't need this -- the
   // avatar there is laid out inline by ProfileCover itself, not overlapping.
   contentWithCover: {
-    paddingTop: spacing.xl + AVATAR_OVERLAP,
+    paddingTop: spacing.md + AVATAR_OVERLAP,
   },
   // 12pt from the heading down to its content (docs/design/components.md#section-heading).
   section: {
@@ -303,6 +328,7 @@ const styles = StyleSheet.create({
   },
   bio: {
     fontSize: type.body,
+    lineHeight: lineHeight.body,
     color: colors.text,
     textAlign: 'center',
   },
@@ -310,32 +336,25 @@ const styles = StyleSheet.create({
     fontSize: type.body,
     color: colors.textMuted,
   },
+  // Pulls a sideways strip out past the page margins, so it scrolls off the
+  // edge of the screen; the strip's own padding puts its first card back on
+  // the margin (docs/design/components.md#filter-pills explains the same trick).
+  bleed: {
+    marginHorizontal: -spacing.page,
+  },
   friendsRow: {
+    gap: spacing.md,
+    paddingHorizontal: spacing.page,
+  },
+  tabSection: {
+    gap: spacing.lg,
+  },
+  tabPills: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
   },
-  tabBar: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    borderBottomColor: colors.line,
-  },
-  tabButton: {
-    flex: 1,
-    paddingVertical: spacing.sm,
-    alignItems: 'center',
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  tabButtonActive: {
-    borderBottomColor: colors.ink,
-  },
-  tabLabel: {
-    fontSize: type.label,
-    color: colors.textMuted,
-    fontWeight: '600',
-  },
-  tabLabelActive: {
-    color: colors.text,
-  },
+  // Cards stack 12pt apart.
   collectionsList: {
     gap: spacing.md,
   },

@@ -89,6 +89,21 @@ export function regionForZoom(center: LatLng, zoom: number, mapWidth: number): M
   return { ...center, longitudeDelta, latitudeDelta: longitudeDelta / 4 };
 }
 
+// The region a map `size` points big shows when it looks at `camera`: what
+// the map would report once it got there.
+export function regionForCamera(camera: MapCamera, size: { width: number; height: number }): MapRegion {
+  const world = pixelsPerWorldAtZoom(camera.zoom);
+  const middle = mercatorY(camera.latitude);
+  const north = latitudeFromMercatorY(Math.max(0, middle - size.height / 2 / world));
+  const south = latitudeFromMercatorY(Math.min(1, middle + size.height / 2 / world));
+  return {
+    latitude: camera.latitude,
+    longitude: camera.longitude,
+    latitudeDelta: north - south,
+    longitudeDelta: Math.min(360, (360 * size.width) / world),
+  };
+}
+
 // How far east of `fromLongitude` a longitude is, from -180 to 180, going the
 // short way round the world.
 export function longitudeOffset(longitude: number, fromLongitude: number): number {

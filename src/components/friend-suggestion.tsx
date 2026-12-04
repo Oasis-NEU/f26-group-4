@@ -1,14 +1,15 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { Button } from '@/components/ui';
 // THEME CODE -- design system. See the note above the styles at the bottom.
 import { colors, radius, spacing, type } from '@/theme';
 
 import type { Profile } from '@/types/profile';
 
 // One suggested friend in the Profile page's horizontal "Suggested friends" row:
-// an avatar, their name, a reason line (e.g. "4 mutuals", "Also in Lisbon"),
-// and an Add button.
+// a white card on the canvas with their avatar, their name, a reason line
+// (e.g. "4 mutuals", "Also in Lisbon"), and an Add button.
 
 type FriendSuggestionProps = {
   profile: Profile; // the suggested person
@@ -19,7 +20,12 @@ type FriendSuggestionProps = {
 
 export function FriendSuggestion({ profile, reason, onPress, onAddPress }: FriendSuggestionProps) {
   return (
-    <Pressable style={styles.container} onPress={onPress}>
+    <Pressable
+      style={styles.card}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${profile.name}'s profile${reason ? `, ${reason}` : ''}`}
+    >
       <Avatar
         name={profile.name}
         username={profile.username}
@@ -31,14 +37,14 @@ export function FriendSuggestion({ profile, reason, onPress, onAddPress }: Frien
       <Text style={styles.name} numberOfLines={1}>
         {profile.name}
       </Text>
-      {reason && (
-        <Text style={styles.reason} numberOfLines={1}>
-          {reason}
-        </Text>
-      )}
-      <Pressable onPress={onAddPress} style={styles.addButton}>
-        <Text style={styles.addButtonText}>Add</Text>
-      </Pressable>
+      {/* A space when there's no reason, so every card is the same height and
+          the Add buttons line up across the row. */}
+      <Text style={styles.reason} numberOfLines={1}>
+        {reason ?? ' '}
+      </Text>
+      <View style={styles.addButton}>
+        <Button label="Add" variant="secondary" align="stretch" onPress={onAddPress} />
+      </View>
     </Pressable>
   );
 }
@@ -54,31 +60,28 @@ export function FriendSuggestion({ profile, reason, onPress, onAddPress }: Frien
 // than putting a hex code back in here.
 // ---------------------------------------------------------------------------
 const styles = StyleSheet.create({
-  container: {
+  card: {
+    width: 132,
     alignItems: 'center',
     gap: spacing.xs,
-    width: 90,
+    padding: spacing.md,
+    borderRadius: radius.photoCard,
+    backgroundColor: colors.card,
   },
   name: {
-    fontSize: type.label,
+    marginTop: spacing.xs,
+    fontSize: type.body,
+    fontWeight: '700',
     color: colors.text,
     textAlign: 'center',
   },
   reason: {
-    fontSize: type.tiny,
+    fontSize: type.label,
     color: colors.textMuted,
     textAlign: 'center',
   },
   addButton: {
-    marginTop: spacing.xs,
-    paddingVertical: spacing.xs,
-    paddingHorizontal: spacing.md,
-    borderRadius: radius.round,
-    backgroundColor: colors.secondaryFill,
-  },
-  addButtonText: {
-    fontWeight: '600',
-    fontSize: type.small,
-    color: colors.secondaryText,
+    alignSelf: 'stretch',
+    marginTop: spacing.sm,
   },
 });

@@ -4,17 +4,23 @@ import { useState } from 'react';
 import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { EditPanelSheet } from '@/components/edit-panel-sheet';
+import { Button, Icon } from '@/components/ui';
 import { useDestinationPhotos } from '@/hooks/use-cities';
+import { borderWidth, colors, radius, spacing, type } from '@/theme';
 
 // Cover photo panel: Auto (default), Dream trip, My own, or No cover. "My
 // own" uploads through expo-image-picker, same approach as
-// upload-media-picker.tsx. "Dream trip" fetches a few real photos of your
-// dream trip city from Pixabay (the destination-photo Edge Function) and
-// lets you pick one -- which becomes a 'custom' cover, same as "My own".
+// upload-media-picker.tsx. "Dream trip" shows your dream trip city's three
+// photos (our own saved copies, via the destination-photo Edge Function, so
+// they never expire) and lets you pick one -- which becomes a 'custom' cover,
+// same as "My own". The one your banner is using is outlined in black.
 // Both save as the exact same cover_mode, so `coverIsDreamTrip` (a real
-// column, Profile.coverIsDreamTrip) is the only way to know which radio to
+// column, Profile.coverIsDreamTrip) is the only way to know which option to
 // light up, and the only way edit-profile.tsx knows to send you back here
 // when the dream trip city changes.
+//
+// Each option is a white card with a hairline; the one that's picked turns
+// black, the way a selected filter pill does (docs/design/README.md, rule 2).
 // NOTE: whether users can upload their own cover is still an open question
 // per the plan -- this builds the option so it's ready, but check with the
 // group before it ships for real.
@@ -103,48 +109,74 @@ export function EditCoverPanel({
     return false;
   }
 
+  // Which of the city's photos the banner is using: the one picked, or the
+  // main (first) one when none of these is picked -- just after the dream
+  // trip changed, say, which is what ProfileCover shows then too.
+  function isCurrentPhoto(url: string, index: number): boolean {
+    if (coverMode !== 'custom' || !coverIsDreamTrip) return false;
+    if (coverImage && photos.data?.includes(coverImage)) return coverImage === url;
+    return index === 0;
+  }
+
   return (
     <EditPanelSheet visible={visible} title="Cover photo" onClose={onClose}>
-      {OPTIONS.map((option) => (
-        <View key={option.mode}>
-          <Pressable style={styles.row} onPress={() => pressOption(option.mode)}>
-            <View style={styles.radio}>{isSelected(option.mode) && <View style={styles.radioDot} />}</View>
-            <View style={styles.rowText}>
-              <Text style={styles.rowLabel}>{option.label}</Text>
-              <Text style={styles.rowDescription}>{option.description}</Text>
-            </View>
-          </Pressable>
-
-          {option.mode === 'dreamTrip' && isDreamTripOpen && (
-            <View style={styles.dreamTripSection}>
-              {!dreamTripCityId ? (
-                <Text style={styles.hint}>Set a dream trip city first, under Dream trip below.</Text>
-              ) : photos.isPending ? (
-                <ActivityIndicator />
-              ) : photos.isError || photos.data?.length === 0 ? (
-                <Text style={styles.hint}>
-                  Couldn&apos;t find photos{dreamTripCityName ? ` of ${dreamTripCityName}` : ''}. Try again later.
+      {OPTIONS.map((option) => {
+        const selected = isSelected(option.mode);
+        return (
+          <View key={option.mode} style={styles.optionWrap}>
+            <Pressable
+              style={[styles.option, selected && styles.optionSelected]}
+              onPress={() => pressOption(option.mode)}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+            >
+              <View style={styles.optionText}>
+                <Text style={[styles.optionLabel, selected && styles.optionLabelSelected]}>{option.label}</Text>
+                <Text style={[styles.optionDescription, selected && styles.optionDescriptionSelected]}>
+                  {option.description}
                 </Text>
-              ) : (
-                <View style={styles.photoRow}>
-                  {photos.data?.map((url) => (
-                    <Pressable key={url} onPress={() => pickDreamTripPhoto(url)}>
-                      <Image source={{ uri: url }} style={styles.photoOption} />
-                    </Pressable>
-                  ))}
-                </View>
-              )}
-            </View>
-          )}
-        </View>
-      ))}
+              </View>
+              {selected && <Icon name="check" size={18} color={colors.textOnDark} />}
+            </Pressable>
 
-      {coverMode === 'custom' && coverImage && (
+            {option.mode === 'dreamTrip' && isDreamTripOpen && (
+              <View style={styles.dreamTripSection}>
+                {!dreamTripCityId ? (
+                  <Text style={styles.hint}>Set a dream trip city first, under Dream trip below.</Text>
+                ) : photos.isPending ? (
+                  <ActivityIndicator color={colors.textMuted} />
+                ) : photos.isError || photos.data?.length === 0 ? (
+                  <Text style={styles.hint}>
+                    Couldn&apos;t find photos{dreamTripCityName ? ` of ${dreamTripCityName}` : ''}. Try again later.
+                  </Text>
+                ) : (
+                  <View style={styles.photoRow}>
+                    {photos.data?.map((url, index) => {
+                      const isCurrent = isCurrentPhoto(url, index);
+                      return (
+                        <Pressable
+                          key={url}
+                          onPress={() => pickDreamTripPhoto(url)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Use this photo${dreamTripCityName ? ` of ${dreamTripCityName}` : ''}`}
+                          accessibilityState={{ selected: isCurrent }}
+                        >
+                          <Image source={{ uri: url }} style={[styles.photoOption, isCurrent && styles.photoOptionCurrent]} />
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                )}
+              </View>
+            )}
+          </View>
+        );
+      })}
+
+      {coverMode === 'custom' && !!coverImage && (
         <View style={styles.previewRow}>
           <Image source={{ uri: coverImage }} style={styles.preview} />
-          <Pressable onPress={pickImage}>
-            <Text style={styles.changeLink}>Upload a different photo</Text>
-          </Pressable>
+          <Button label="Upload a different photo" variant="link" onPress={pickImage} />
         </View>
       )}
 
@@ -154,72 +186,81 @@ export function EditCoverPanel({
 }
 
 const styles = StyleSheet.create({
-  row: {
+  optionWrap: {
+    marginBottom: spacing.sm,
+  },
+  option: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    paddingVertical: 12,
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
+    borderRadius: radius.photoCard,
+    backgroundColor: colors.card,
+    borderWidth: borderWidth.hairline,
+    borderColor: colors.hairline,
   },
-  radio: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#999',
-    alignItems: 'center',
-    justifyContent: 'center',
+  optionSelected: {
+    backgroundColor: colors.ink,
+    borderColor: colors.ink,
   },
-  radioDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: '#2A9D8F',
-  },
-  rowText: {
+  optionText: {
     flex: 1,
+    gap: 2,
   },
-  rowLabel: {
-    fontSize: 15,
+  optionLabel: {
+    fontSize: type.body,
     fontWeight: '600',
+    color: colors.text,
   },
-  rowDescription: {
-    fontSize: 13,
-    color: '#888',
+  optionLabelSelected: {
+    color: colors.textOnDark,
+  },
+  optionDescription: {
+    fontSize: type.label,
+    color: colors.textMuted,
+  },
+  // Grey text on black is hard to read, so the second line goes see-through white.
+  optionDescriptionSelected: {
+    color: colors.textOnPhotoMuted,
   },
   dreamTripSection: {
-    paddingBottom: 12,
-    paddingLeft: 32,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
   },
   photoRow: {
     flexDirection: 'row',
-    gap: 8,
+    gap: spacing.sm,
   },
   photoOption: {
     width: 90,
     height: 60,
-    borderRadius: 8,
+    borderRadius: radius.image,
+  },
+  // Black is "on" in this design, so the photo in use gets a black outline.
+  photoOptionCurrent: {
+    borderWidth: 3,
+    borderColor: colors.ink,
   },
   previewRow: {
-    marginTop: 8,
+    marginTop: spacing.sm,
     alignItems: 'center',
-    gap: 8,
+    gap: spacing.sm,
   },
   preview: {
     width: '100%',
     aspectRatio: 3,
-    borderRadius: 12,
+    borderRadius: radius.photoCard,
   },
-  changeLink: {
-    color: '#2A9D8F',
-    fontWeight: '600',
-  },
+  // There's no red in the design system; this is the darkened pink AuthInput
+  // already uses for errors.
   message: {
-    marginTop: 8,
-    color: '#e53e3e',
-    fontSize: 13,
+    marginTop: spacing.sm,
+    fontSize: type.label,
+    color: colors.roseText,
   },
   hint: {
-    color: '#888',
-    fontSize: 13,
+    fontSize: type.label,
+    color: colors.textMuted,
   },
 });

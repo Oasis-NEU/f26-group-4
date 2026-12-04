@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AVATAR_OVERLAP } from '@/components/profile-cover';
+import { AVATAR_OVERLAP, AVATAR_RING, COVER_HEIGHT } from '@/components/profile-cover';
 // THEME CODE -- design system. See profile-header.tsx for the convention.
 import { colors, radius, spacing } from '@/theme';
 
@@ -9,12 +9,21 @@ import { colors, radius, spacing } from '@/theme';
 // (cover band, avatar overlapping its bottom edge, name/username, a stats
 // row) instead of a couple of lines floating in blank space, so loading
 // reads as "this page is loading" rather than "this looks different".
+//
+// The band runs up under the status bar, the same as ProfileCover with
+// `underStatusBar`, so nothing jumps when the real page replaces this.
+
+// The avatar on the profile page is 96, inside its page-coloured ring.
+const AVATAR_SIZE = 96 + AVATAR_RING * 2;
 
 export function ProfileSkeleton() {
+  const insets = useSafeAreaInsets();
+  const coverHeight = COVER_HEIGHT + insets.top;
+
   return (
-    <SafeAreaView style={styles.screen} edges={['top']}>
-      <View style={styles.cover} />
-      <View style={styles.avatarWrapper}>
+    <View style={styles.screen}>
+      <View style={[styles.cover, { height: coverHeight }]} />
+      <View style={[styles.avatarWrapper, { top: coverHeight - AVATAR_OVERLAP }]}>
         <View style={styles.avatar} />
       </View>
 
@@ -37,37 +46,35 @@ export function ProfileSkeleton() {
           <View style={styles.postTile} />
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.background,
+    backgroundColor: colors.canvas,
   },
   cover: {
-    height: 160,
     backgroundColor: colors.fill,
   },
   avatarWrapper: {
     position: 'absolute',
-    top: 160 - AVATAR_OVERLAP,
     left: 0,
     right: 0,
     alignItems: 'center',
   },
   avatar: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
+    width: AVATAR_SIZE,
+    height: AVATAR_SIZE,
+    borderRadius: radius.round,
     backgroundColor: colors.fill,
-    borderWidth: 3,
-    borderColor: colors.background,
+    borderWidth: AVATAR_RING,
+    borderColor: colors.canvas,
   },
   content: {
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.xl + AVATAR_OVERLAP,
+    paddingHorizontal: spacing.page,
+    paddingTop: spacing.md + AVATAR_OVERLAP,
     gap: spacing.sm,
     alignItems: 'center',
   },

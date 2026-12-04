@@ -14,6 +14,8 @@
 // Codes are ISO 3166-1 alpha-2, the same ones Supabase stores in
 // profiles.home_country, so these line up with the database already.
 
+import { COUNTRY_BOUNDS } from './country-bounds';
+
 export type Country = {
   name: string;
   code: string; // 'FR'
@@ -260,6 +262,58 @@ export function countryFlag(name: string): string {
   const second = String.fromCodePoint(code.charCodeAt(1) + 127397);
 
   return first + second;
+}
+
+// Takes accents off and lowercases, so typing "cote" finds "Côte".
+function plain(text: string): string {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+}
+
+// The country a search names in full ("peru", "Peru "), if it names one.
+export function countryNamed(query: string): Country | undefined {
+  const text = plain(query);
+  return text === '' ? undefined : COUNTRIES.find((country) => plain(country.name) === text);
+}
+
+// The first country whose name starts with the search ("per" -> Peru). Only
+// from three letters on: "pa" would be Pakistan while you're typing "Paris".
+export function countryStartingWith(query: string): Country | undefined {
+  const text = plain(query);
+  return text.length < 3 ? undefined : COUNTRIES.find((country) => plain(country.name).startsWith(text));
+}
+
+// A box around the country's main landmass, as [south, west, north, east],
+// or undefined if we don't know the country. See country-bounds.ts.
+export function countryBounds(name: string): [number, number, number, number] | undefined {
+  const code = countryCode(name);
+  return code === '' ? undefined : COUNTRY_BOUNDS[code];
+}
+
+// Countries and regions whose name takes "the" in a sentence: "Cafes in the
+// Netherlands", not "Cafes in Netherlands". Regions as in regions.ts.
+const TAKES_THE = new Set([
+  'bahamas',
+  'caribbean',
+  'central african republic',
+  'comoros',
+  'democratic republic of the congo',
+  'dominican republic',
+  'gambia',
+  'maldives',
+  'marshall islands',
+  'middle east',
+  'netherlands',
+  'philippines',
+  'seychelles',
+  'solomon islands',
+  'united arab emirates',
+  'united kingdom',
+  'united states',
+]);
+
+// "Netherlands" -> "the Netherlands", "France" -> "France".
+export function withThe(name: string): string {
+  return TAKES_THE.has(name.trim().toLowerCase()) ? 'the ' + name : name;
 }
 
 // Countries whose name starts with, or contains, the search text. Used by the

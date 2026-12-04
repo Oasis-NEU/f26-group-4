@@ -1,9 +1,11 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { OptionPills } from '@/components/option-pills';
-import { SettingsRow } from '@/components/settings-row';
+import { SettingsPage, SettingsPills, SettingsSection } from '@/components/settings-page';
+import { SettingsGroup, SettingsRow } from '@/components/settings-row';
 import { useProfile, useUpdateProfile } from '@/hooks/use-profiles';
 import { useUserId } from '@/hooks/use-session';
+import { colors, type } from '@/theme';
 import type { TravelGoal } from '@/types/profile';
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -41,76 +43,35 @@ export default function TravelScreen() {
   }
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Text style={styles.sectionLabel}>{CURRENT_YEAR} GOAL</Text>
-      <View style={styles.card}>
-        <View style={styles.pillSection}>
-          <Text style={styles.pillLabel}>Track</Text>
+    <SettingsPage title="Your travel">
+      <SettingsSection title={`${CURRENT_YEAR} goal`}>
+        <SettingsPills label="Track">
           <OptionPills options={METRIC_OPTIONS} selected={goal.metric} onSelect={(metric) => saveGoal({ ...goal, metric })} />
-        </View>
-        <View style={[styles.pillSection, styles.pillSectionLast]}>
-          <Text style={styles.pillLabel}>Target</Text>
+        </SettingsPills>
+        <SettingsPills label="Target" hint="Shown on the Badges tab. Progress is calculated from your posts.">
           <OptionPills
             options={TARGET_OPTIONS}
             selected={String(goal.target) as '3' | '5' | '10'}
             onSelect={(target) => saveGoal({ ...goal, target: Number(target) })}
           />
-        </View>
-      </View>
-      <Text style={styles.footnote}>Shown on the Badges tab. Progress is calculated from your posts.</Text>
-      {updateProfile.isError && <Text style={styles.error}>Couldn&apos;t save. Try again.</Text>}
+        </SettingsPills>
+        {updateProfile.isError && <Text style={styles.error}>Couldn&apos;t save. Try again.</Text>}
+      </SettingsSection>
 
-      <Text style={styles.sectionLabel}>UNITS</Text>
-      <View style={styles.card}>
-        <SettingsRow title="Distance units" subtitle="TBD" />
-      </View>
-    </ScrollView>
+      <SettingsSection title="Units">
+        <SettingsGroup>
+          <SettingsRow title="Distance units" subtitle="TBD" />
+        </SettingsGroup>
+      </SettingsSection>
+    </SettingsPage>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#888',
-    marginTop: 16,
-    marginBottom: 6,
-    marginLeft: 4,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  pillSection: {
-    padding: 16,
-    gap: 8,
-  },
-  pillSectionLast: {
-    paddingBottom: 16,
-  },
-  pillLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  footnote: {
-    marginTop: 8,
-    fontSize: 12,
-    color: '#888',
-    marginLeft: 4,
-  },
+  // There's no red in the design system; this is the darkened pink AuthInput
+  // already uses for errors.
   error: {
-    marginTop: 12,
-    color: '#e53e3e',
-    fontSize: 13,
-    textAlign: 'center',
+    color: colors.roseText,
+    fontSize: type.label,
   },
 });

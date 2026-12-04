@@ -17,6 +17,10 @@ import type { BadgeDefinition, UserBadge } from '@/types/badge';
 // Food 55% / Outdoors 25% / Culture 20%), and the real badges from
 // src/services/badges.ts (see BadgesSection below). Traveler type and goal
 // progress are calculated here each time; nothing about them is stored.
+//
+// The badges sit straight on the canvas; the goal and the traveler type are
+// white cards under section headings, each split drawn as a bar so the
+// percentages read at a glance.
 
 function uniqueCountries(reviews: AuthoredReview[]): number {
   return new Set(reviews.map((review) => review.country)).size;
@@ -66,6 +70,8 @@ function EarnedBadges({ profileId, showLocked }: { profileId: string; showLocked
     return <Text style={styles.empty}>No badges yet.</Text>;
   }
 
+  // (The grid has no heading of its own: the Badges pill right above it is one.)
+
   return (
     <View style={styles.badgeGrid}>
       {definitions.map((badge) => {
@@ -82,7 +88,7 @@ function EarnedBadges({ profileId, showLocked }: { profileId: string; showLocked
             onPress={() => setTapped({ badge, earned })}
           >
             <BadgeStamp icon={badge.icon} level={earned?.level} locked={locked} revealed={revealed} size={56} />
-            <Text style={[styles.badgeLabel, locked && styles.badgeLabelLocked]} numberOfLines={1}>
+            <Text style={[styles.badgeLabel, locked && styles.badgeLabelLocked]} numberOfLines={2}>
               {revealed ? badge.name : '???'}
             </Text>
           </Pressable>
@@ -104,6 +110,7 @@ function EarnedBadges({ profileId, showLocked }: { profileId: string; showLocked
           primaryLabel="Close"
           onPrimaryPress={() => setTapped(null)}
           shareable={!!tapped.earned}
+          ownerId={profileId}
         />
       )}
     </View>
@@ -132,25 +139,23 @@ export function ProfileBadges({ reviews, goals, profileId, isOwnProfile }: Profi
             const progress = progressForGoal(goal, reviews);
             const percent = Math.min(100, Math.round((progress / goal.target) * 100));
             return (
-              <View key={goal.year} style={styles.goal}>
-                <Text style={styles.goalLabel}>
-                  {goal.year} goal: {progress}/{goal.target} {goal.metric}
-                </Text>
-                <View style={styles.progressTrack}>
-                  <View style={[styles.progressFill, { width: `${percent}%` }]} />
+              <View key={goal.year} style={styles.section}>
+                <SectionHeading>{`${goal.year} goal`}</SectionHeading>
+                <View style={styles.card}>
+                  <Bar label={`${progress} of ${goal.target} ${goal.metric}`} percent={percent} />
                 </View>
               </View>
             );
           })}
 
           {travelerType.length > 0 && (
-            <View style={styles.travelerType}>
+            <View style={styles.section}>
               <SectionHeading>Traveler type</SectionHeading>
-              {travelerType.map(({ category, percent }) => (
-                <Text key={category} style={styles.travelerTypeRow}>
-                  {category} {percent}%
-                </Text>
-              ))}
+              <View style={styles.card}>
+                {travelerType.map(({ category, percent }) => (
+                  <Bar key={category} label={category} percent={percent} />
+                ))}
+              </View>
             </View>
           )}
         </>
@@ -159,22 +164,60 @@ export function ProfileBadges({ reviews, goals, profileId, isOwnProfile }: Profi
   );
 }
 
+// One labelled bar: the label on the left, the percentage on the right, and a
+// thin black bar under them -- black, because it's how far you've got, not
+// which thing it is (docs/design/README.md, rules 2 and 3).
+function Bar({ label, percent }: { label: string; percent: number }) {
+  return (
+    <View style={styles.bar} accessible accessibilityLabel={`${label}, ${percent}%`}>
+      <View style={styles.barText}>
+        <Text style={styles.barLabel}>{label}</Text>
+        <Text style={styles.barPercent}>{percent}%</Text>
+      </View>
+      <View style={styles.progressTrack}>
+        <View style={[styles.progressFill, { width: `${percent}%` }]} />
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  // 24pt between sections, 12pt from a heading to its card.
   container: {
-    gap: spacing.lg,
+    gap: spacing.xl,
+  },
+  section: {
+    gap: spacing.md,
   },
   empty: {
+    fontSize: type.body,
     color: colors.textMuted,
     textAlign: 'center',
     padding: spacing.xl,
   },
-  goal: {
-    gap: spacing.xs,
+  card: {
+    padding: spacing.lg,
+    gap: spacing.md,
+    borderRadius: radius.photoCard,
+    backgroundColor: colors.card,
   },
-  goalLabel: {
-    fontSize: type.small,
+  bar: {
+    gap: spacing.sm,
+  },
+  barText: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  barLabel: {
+    flexShrink: 1,
+    fontSize: type.body,
     fontWeight: '600',
     color: colors.text,
+  },
+  barPercent: {
+    fontSize: type.label,
+    color: colors.textMuted,
   },
   progressTrack: {
     height: 6,
@@ -185,18 +228,6 @@ const styles = StyleSheet.create({
   progressFill: {
     height: '100%',
     backgroundColor: colors.ink,
-  },
-  badgeRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  travelerType: {
-    gap: spacing.md,
-  },
-  travelerTypeRow: {
-    fontSize: type.small,
-    color: colors.textMuted,
   },
   badgeGrid: {
     flexDirection: 'row',
@@ -209,11 +240,13 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   badgeLabel: {
-    fontSize: type.small - 2,
+    fontSize: type.tiny,
+    fontWeight: '600',
     color: colors.text,
     textAlign: 'center',
   },
   badgeLabelLocked: {
+    fontWeight: '400',
     color: colors.textMuted,
   },
 });

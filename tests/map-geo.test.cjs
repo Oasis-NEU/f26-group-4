@@ -27,6 +27,7 @@ const {
   offsetByPixels,
   pixelsPerWorld,
   pixelsPerWorldAtZoom,
+  regionForCamera,
   regionForZoom,
   screenPoint,
   stepsStillBehind,
@@ -88,6 +89,25 @@ test('reads a camera back from the region it was asked for', () => {
   assert.equal(camera.latitude, GENEVA.latitude);
   assert.equal(camera.longitude, GENEVA.longitude);
   assert.ok(Math.abs(camera.zoom - 13) < 1e-9);
+});
+
+test('works out the region a camera shows, for when the map never reports it', () => {
+  const size = { width: 402, height: 791 };
+  const camera = { ...GENEVA, zoom: 7 };
+  const region = regionForCamera(camera, size);
+  // The same middle, and read back as the same zoom.
+  assert.equal(region.latitude, GENEVA.latitude);
+  assert.equal(region.longitude, GENEVA.longitude);
+  assert.ok(Math.abs(zoomFromRegion(region, size.width) - 7) < 1e-9);
+  // As tall as the map: places near its top and bottom edges are on screen,
+  // and one a screen further down isn't. (isNearRegion treats the region as
+  // even above and below its middle, which Mercator isn't quite, hence the
+  // 20pt in from each edge.)
+  const world = pixelsPerWorldAtZoom(7);
+  const down = (dy) => ({ latitude: latitudeFromMercatorY(mercatorY(GENEVA.latitude) + dy / world), longitude: GENEVA.longitude });
+  assert.equal(isNearRegion(down(-size.height / 2 + 20), region, 0), true);
+  assert.equal(isNearRegion(down(size.height / 2 - 20), region, 0), true);
+  assert.equal(isNearRegion(down(size.height), region, 0), false);
 });
 
 test('finds where a place is drawn on screen', () => {

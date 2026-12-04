@@ -1,13 +1,16 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { ConfirmModal } from '@/components/confirm-modal';
-import { SettingsRow } from '@/components/settings-row';
+import { SettingsPage } from '@/components/settings-page';
+import { SettingsGroup, SettingsRow } from '@/components/settings-row';
+import { Button, Icon } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profiles';
 import { useSession, useUserId } from '@/hooks/use-session';
 import { useSettings } from '@/hooks/use-settings';
+import { colors, radius, spacing, type } from '@/theme';
 
 export default function SettingsIndexScreen() {
   const userId = useUserId();
@@ -32,8 +35,13 @@ export default function SettingsIndexScreen() {
   if (!profile || !settings) return null;
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
-      <Pressable style={styles.profileCard} onPress={() => router.push('/edit-profile')}>
+    <SettingsPage title="Settings" isRoot>
+      <Pressable
+        style={({ pressed }) => [styles.profileCard, pressed && styles.pressed]}
+        onPress={() => router.push('/edit-profile')}
+        accessibilityRole="button"
+        accessibilityLabel={`${profile.name}, @${profile.username}. Edit profile`}
+      >
         <Avatar
           name={profile.name}
           username={profile.username}
@@ -43,35 +51,32 @@ export default function SettingsIndexScreen() {
           size={48}
         />
         <View style={styles.profileText}>
-          <Text style={styles.profileName}>{profile.name}</Text>
-          <Text style={styles.profileSub}>
+          <Text style={styles.profileName} numberOfLines={1}>
+            {profile.name}
+          </Text>
+          <Text style={styles.profileSub} numberOfLines={1}>
             @{profile.username} · <Text style={styles.editLink}>Edit profile</Text>
           </Text>
         </View>
-        <Text style={styles.chevron}>›</Text>
+        <Icon name="forward" size={18} color={colors.textMuted} />
       </Pressable>
 
-      <Text style={styles.sectionLabel}>SETTINGS</Text>
-      <View style={styles.card}>
+      <SettingsGroup>
         <SettingsRow title="Privacy" subtitle="Status, map, who can find you" onPress={() => router.push('/settings/privacy')} />
-        <View style={styles.divider} />
         <SettingsRow
           title="Notifications"
           subtitle={settings.notifications.paused ? 'Paused' : 'On'}
           onPress={() => router.push('/settings/notifications')}
         />
-        <View style={styles.divider} />
         <SettingsRow title="Account" onPress={() => router.push('/settings/account')} />
-        <View style={styles.divider} />
         <SettingsRow title="Your travel" onPress={() => router.push('/settings/travel')} />
-        <View style={styles.divider} />
         <SettingsRow title="Help & about" onPress={() => router.push('/settings/help')} />
-      </View>
+      </SettingsGroup>
 
-      <Pressable style={styles.logoutButton} onPress={() => setIsLogoutOpen(true)}>
-        <Text style={styles.logoutText}>Log out</Text>
-      </Pressable>
-      {!!logoutError && <Text style={styles.error}>{logoutError}</Text>}
+      <View style={styles.logout}>
+        <Button label="Log out" variant="secondary" size="large" align="stretch" onPress={() => setIsLogoutOpen(true)} />
+        {!!logoutError && <Text style={styles.error}>{logoutError}</Text>}
+      </View>
 
       <ConfirmModal
         visible={isLogoutOpen}
@@ -82,80 +87,48 @@ export default function SettingsIndexScreen() {
         onConfirm={handleLogOut}
         onCancel={() => setIsLogoutOpen(false)}
       />
-    </ScrollView>
+    </SettingsPage>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  content: {
-    padding: 16,
-    paddingBottom: 40,
-  },
+  // A white card on the canvas, like the groups below it.
   profileCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    padding: 16,
+    gap: spacing.md,
+    backgroundColor: colors.card,
+    borderRadius: radius.photoCard,
+    padding: spacing.lg,
+  },
+  pressed: {
+    backgroundColor: colors.fill,
   },
   profileText: {
     flex: 1,
   },
   profileName: {
-    fontSize: 16,
-    fontWeight: 'bold',
+    fontSize: type.body,
+    fontWeight: '700',
+    color: colors.text,
   },
   profileSub: {
-    fontSize: 13,
-    color: '#888',
+    fontSize: type.label,
+    color: colors.textMuted,
     marginTop: 2,
   },
   editLink: {
-    color: '#2A9D8F',
+    color: colors.link,
     fontWeight: '600',
   },
-  chevron: {
-    fontSize: 18,
-    color: '#ccc',
+  logout: {
+    gap: spacing.sm,
   },
-  sectionLabel: {
-    fontSize: 12,
-    fontWeight: 'bold',
-    color: '#888',
-    marginTop: 16,
-    marginBottom: 6,
-    marginLeft: 4,
-  },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    overflow: 'hidden',
-  },
-  divider: {
-    height: 1,
-    backgroundColor: '#f0f0f0',
-    marginLeft: 16,
-  },
-  logoutButton: {
-    marginTop: 24,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    paddingVertical: 14,
-    alignItems: 'center',
-  },
-  logoutText: {
-    fontSize: 16,
-    fontWeight: '600',
-  },
+  // There's no red in the design system; this is the darkened pink AuthInput
+  // already uses for errors.
   error: {
-    marginTop: 12,
-    color: '#e53e3e',
-    fontSize: 13,
+    color: colors.roseText,
+    fontSize: type.label,
     textAlign: 'center',
   },
 });
