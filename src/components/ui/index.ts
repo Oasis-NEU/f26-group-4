@@ -11,7 +11,7 @@ export { CollectionTile } from './collection-tile';
 export { CornerRating } from './corner-rating';
 export { FilterPill } from './filter-pill';
 export { Icon } from './icon';
-export { IconButton } from './icon-button';
+export { ICON_BUTTON_SIZE, IconButton } from './icon-button';
 export { KeyboardSafeView } from './keyboard-safe-view';
 export { RatingBadge } from './rating-badge';
 export { SearchField } from './search-field';

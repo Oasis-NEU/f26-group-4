@@ -7,18 +7,18 @@ import { Avatar } from '@/components/avatar';
 import { CollectionCard } from '@/components/collection-card';
 import { FollowRequestsSheet } from '@/components/follow-requests-sheet';
 import { FriendSuggestion } from '@/components/friend-suggestion';
-import { PlacesMap, WORLD_CAMERA } from '@/components/places-map';
 import { ProfileBadges } from '@/components/profile-badges';
 import { ProfileChecklist, type ChecklistInput } from '@/components/profile-checklist';
 import { AVATAR_OVERLAP, hasVisibleCover, ProfileCover } from '@/components/profile-cover';
 import { ProfileHeader } from '@/components/profile-header';
 import { ProfileInterests } from '@/components/profile-interests';
+import { ProfileMap } from '@/components/profile-map';
 import { ProfilePosts, type ProfilePostSummary } from '@/components/profile-posts';
 import { ProfileSkeleton } from '@/components/profile-skeleton';
 import { ProfileStats } from '@/components/profile-stats';
 import { FilterPill, SectionHeading } from '@/components/ui';
 // THEME CODE -- design system. See profile-header.tsx for the convention.
-import { colors, lineHeight, radius, spacing, type } from '@/theme';
+import { colors, lineHeight, spacing, type } from '@/theme';
 import { useProfileCity } from '@/hooks/use-cities';
 import { useCollectionsForProfile } from '@/hooks/use-collections';
 import {
@@ -55,6 +55,8 @@ export default function ProfilePage() {
   const userId = useUserId();
   const [isInboxOpen, setIsInboxOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<ProfileTab>('collections');
+  // While a finger is on the Map tab's map, the page stops scrolling so the drag moves the map.
+  const [touchingMap, setTouchingMap] = useState(false);
 
   // Each piece comes from the shared cache, so a change anywhere (editing your
   // profile, accepting a request, posting a review) refreshes it here by itself.
@@ -135,7 +137,7 @@ export default function ProfilePage() {
     // No SafeAreaView here: the cover runs up under the status bar and keeps
     // its own buttons clear of it (ProfileCover's `underStatusBar`).
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView contentContainerStyle={styles.scrollContent} scrollEnabled={!touchingMap}>
         <ProfileCover
           coverMode={profile.coverMode}
           coverImage={profile.coverImage}
@@ -251,15 +253,12 @@ export default function ProfilePage() {
                 <Text style={styles.message}>No collections yet.</Text>
               ))}
 
-            {activeTab === 'map' && (
-              <View style={styles.mapTab}>
-                {places.length > 0 ? (
-                  <PlacesMap places={places} camera={WORLD_CAMERA} onSelectPlace={() => {}} onViewDetails={openPlace} />
-                ) : (
-                  <Text style={styles.message}>No places on the map yet.</Text>
-                )}
-              </View>
-            )}
+            {activeTab === 'map' &&
+              (places.length > 0 ? (
+                <ProfileMap places={places} onOpenPlace={openPlace} onTouchingChange={setTouchingMap} />
+              ) : (
+                <Text style={styles.message}>No places on the map yet.</Text>
+              ))}
 
             {activeTab === 'badges' && <ProfileBadges reviews={reviews} goals={profile.goals} profileId={userId} isOwnProfile />}
           </View>
@@ -358,10 +357,5 @@ const styles = StyleSheet.create({
   // Cards stack 12pt apart.
   collectionsList: {
     gap: spacing.md,
-  },
-  mapTab: {
-    height: 360,
-    borderRadius: radius.photoCard,
-    overflow: 'hidden',
   },
 });
