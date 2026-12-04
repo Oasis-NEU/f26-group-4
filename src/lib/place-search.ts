@@ -28,6 +28,20 @@ export function hasFriendPost(place: Place, friendIds: ReadonlySet<string>): boo
   return !!place.reviews?.some((r) => r.authorId !== undefined && friendIds.has(r.authorId));
 }
 
+// The people you follow who've posted this place, by username, each named once, in the order
+// they posted: "Maya and Theo posted here" on the Map. It matches by username, the same way
+// the Map puts friends' photos first (getMapPreviewImages), rather than by id like the two
+// helpers either side of it.
+export function friendsWhoPosted(place: Place, friendUsernames: readonly string[]): string[] {
+  const names: string[] = [];
+  for (const review of place.reviews ?? []) {
+    if (friendUsernames.includes(review.profileName) && !names.includes(review.profileName)) {
+      names.push(review.profileName);
+    }
+  }
+  return names;
+}
+
 // How many different people in `friendIds` have reviewed (posted about) this place, for
 // "2 friends here" on a feed card.
 export function countFriendPosts(place: Place, friendIds: ReadonlySet<string>): number {

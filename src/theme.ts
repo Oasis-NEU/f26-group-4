@@ -271,29 +271,23 @@ export const icon = {
 // MOTION
 // ---------------------------------------------------------------------------
 // The design boards don't cover motion, so these are the app's own rules,
-// started on the Map. Two springs and three durations cover everything:
+// started on the Map. Motion is there to explain a change, not to perform:
+// things ease out and stop, quickly, with no bounce. So there are no springs
+// here, only durations. The one curve, and the entrances and exits built from
+// these, are in src/lib/motion.ts:
 //
-//   snappy - small things: pins, chips, pills
-//   soft   - big things: cards and sheets rising into place
-//
-// The springs are already in the shape Reanimated's withSpring() takes:
-//
-//   progress.value = withSpring(1, motion.spring.snappy);
+//   withTiming(1, { duration: motion.duration.base, easing: EASE_OUT })
+//   <Animated.View entering={riseIn} exiting={sinkOut}>
 //
 // Reanimated skips animations on its own when the phone asks for reduced
 // motion, so screens don't need to check that themselves.
 
 export const motion = {
-  spring: {
-    snappy: { damping: 18, stiffness: 260, mass: 1 },
-    soft: { damping: 22, stiffness: 140, mass: 1 },
-  },
   duration: {
-    fast: 160, // fades and pressed states
-    base: 240, // cross-fades
-    slow: 420, // moves tied to the map camera
+    fast: 150, // things appearing: pins, cards
+    base: 200, // something moving out of the way, or a pin being picked
+    slow: 300, // the map moving to keep a place in view
   },
-  stagger: 25, // between things that appear one after another
 };
 
 // ---------------------------------------------------------------------------

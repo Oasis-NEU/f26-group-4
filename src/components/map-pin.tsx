@@ -3,68 +3,80 @@ import { useEffect } from 'react';
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   interpolate,
+  Keyframe,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
-  ZoomIn,
+  withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 
 import { CornerRating } from '@/components/ui';
+import { EASE_OUT } from '@/lib/motion';
 import { borderWidth, colors, motion, radius, type } from '@/theme';
 
-// One pin on the Map: up to three photos stacked like polaroids, friends'
-// photos on top. Colour on a pin always means something:
+// One pin on the Map: a photo on a small white card. A place shows its best
+// photo (a friend's first). A group of places close together shows two
+// cards, one peeking out from behind the other, and a count, so a stack
+// always means more than one place. Colour on a pin always means something:
 //
-//   pink ring     - someone you follow posted here (the Friends rating's pink)
+//   pink outline  - someone you follow posted here (the Friends rating's pink)
 //   blue star     - your For you match is 4.5 or more
 //   black number  - several places close together; tapping zooms in
 //
-// A selected pin grows and fans its photos out.
+// A picked pin grows a little and fans out two photos: a group's first two
+// places, or a place's first two photos (its second slides out from behind
+// the first). While one place has the screen to itself, every other pin
+// fades back.
 //
-// Apple Maps (iOS) shows a marker as a live view, so the pop-in and the fan
-// animate there. Google Maps (Android) shows a snapshot of it instead, so on
-// Android the pin switches straight between its two looks, with a smaller fan
-// that fits inside the snapshot, and places-map.tsx retakes the snapshot.
+// Apple Maps (iOS) shows a marker as a live view, so there a new pin fades in
+// and a picked pin eases into its fanned-out look. Google Maps (Android) shows
+// a snapshot of it instead, so on Android the pin switches straight between
+// its looks and places-map.tsx retakes the snapshot.
 // It only draws; the marker around it handles taps.
 
-const PHOTO = 48; // each photo, white frame included
-const FRAME = 3; // the white polaroid border
-const RING = 2; // round the front photo: pink for friends, a hairline otherwise
-const OUTER = PHOTO + RING * 2;
+const CARD = 48; // one card, outline included
+const FRAME = 2; // the white border round the photo
+const FRIEND_OUTLINE = 2; // thick enough for the pink to read; everyone else's is a hairline
 
 // The box the marker draws in. It leaves room for the fanned-out look, which
 // matters on Android because anything outside it is cut off.
-export const PIN_SIZE = 88;
+const PIN_SIZE = 88;
 
 const ANIMATES = Platform.OS === 'ios';
 
-// Where each photo sits, front first: [x, y, degrees], resting and fanned out.
+// Where the two cards sit, front first: [x, y, degrees]. At rest the front
+// card is straight and a group's second card peeks out behind it; a place's
+// second card starts hidden right behind the first. Picked, they spread a
+// little, like two cards in a hand.
 const REST = [
-  [0, 0, -4],
-  [4, -6, 7],
-  [8, -12, 14],
+  [0, 0, 0],
+  [5, -5, 6],
 ];
-const FANNED = ANIMATES
-  ? [
-      [0, -2, 0],
-      [-14, -5, -12],
-      [14, -5, 12],
-    ]
-  : [
-      [0, -2, 0],
-      [-9, -5, -9],
-      [9, -5, 9],
-    ];
-const SELECTED_SCALE = ANIMATES ? 1.2 : 1.12;
+const HIDDEN = [0, 0, 0];
+const FANNED = [
+  [-5, 0, -5],
+  [7, -3, 7],
+];
+const SELECTED_SCALE = 1.12;
+// How see-through the other pins get while one place has the screen.
+export const FADED_OPACITY = 0.45;
+
+// A new pin fades in from slightly smaller: quick, and no bounce.
+const APPEAR = new Keyframe({
+  0: { opacity: 0, transform: [{ scale: 0.85 }] },
+  100: { opacity: 1, transform: [{ scale: 1 }], easing: EASE_OUT },
+}).duration(motion.duration.fast);
 
 type MapPinProps = {
-  images: string[]; // first = front of the stack; at most 3 are drawn
+  images: string[]; // first = the front card; at most 2 are drawn
   rating?: number; // the corner chip on a single place
-  count?: number; // how many places a cluster holds; 2 or more shows the number
+  count?: number; // how many places a group holds; 2 or more shows the number
   friend?: boolean;
   strongMatch?: boolean;
   selected?: boolean;
+  // Another place has the screen, so this one steps back. On Android the
+  // marker fades instead (places-map.tsx), so the snapshot needn't change.
+  faded?: boolean;
   onReady?: () => void; // the front photo has loaded (or failed, or there isn't one)
 };
 
@@ -75,15 +87,24 @@ export function MapPin({
   friend = false,
   strongMatch = false,
   selected = false,
+  faded = false,
   onReady,
 }: MapPinProps) {
-  const shown = images.slice(0, 3);
   const isCluster = count >= 2;
+  // A group always shows two cards. A place shows one, and its second photo
+  // only while it's picked, so no pin loads a photo nobody can see.
+  const shown = images.slice(0, isCluster || selected ? 2 : 1);
 
   const progress = useSharedValue(selected ? 1 : 0);
   useEffect(() => {
-    progress.value = ANIMATES ? withSpring(selected ? 1 : 0, motion.spring.snappy) : selected ? 1 : 0;
+    const target = selected ? 1 : 0;
+    progress.value = ANIMATES ? withTiming(target, { duration: motion.duration.base, easing: EASE_OUT }) : target;
   }, [selected, progress]);
+
+  const fade = useSharedValue(ANIMATES && faded ? 1 : 0);
+  useEffect(() => {
+    if (ANIMATES) fade.value = withTiming(faded ? 1 : 0, { duration: motion.duration.base, easing: EASE_OUT });
+  }, [faded, fade]);
 
   // A pin with no photos has nothing to wait for.
   useEffect(() => {
@@ -91,34 +112,30 @@ export function MapPin({
   }, [shown.length, onReady]);
 
   const stackStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(fade.value, [0, 1], [1, FADED_OPACITY]),
     transform: [{ scale: interpolate(progress.value, [0, 1], [1, SELECTED_SCALE]) }],
   }));
-  const photoStyles = [usePhotoStyle(progress, 0), usePhotoStyle(progress, 1), usePhotoStyle(progress, 2)];
+  const cardStyles = [useCardStyle(progress, 0, true), useCardStyle(progress, 1, isCluster)];
 
   return (
-    <Animated.View
-      style={styles.box}
-      entering={
-        ANIMATES ? ZoomIn.springify().damping(motion.spring.snappy.damping).stiffness(motion.spring.snappy.stiffness) : undefined
-      }
-    >
+    <Animated.View style={styles.box} entering={ANIMATES ? APPEAR : undefined}>
       <Animated.View style={[styles.stack, stackStyle]}>
         {shown.length === 0 && (
-          <View style={[styles.ring, friend ? styles.ringFriend : styles.ringPlain]}>
+          <View style={[styles.card, friend && styles.cardFriend]}>
             <View style={[styles.photo, styles.empty]}>
               <Text style={styles.emptyText}>📍</Text>
             </View>
           </View>
         )}
 
-        {/* Back to front, so the front photo is drawn last and sits on top. */}
+        {/* Back to front, so the front card is drawn last and sits on top. */}
         {[...shown].reverse().map((uri, reversedIndex) => {
           const depth = shown.length - 1 - reversedIndex;
           const front = depth === 0;
           return (
             <Animated.View
               key={`${depth}-${uri}`}
-              style={[styles.ring, front && (friend ? styles.ringFriend : styles.ringPlain), photoStyles[depth]]}
+              style={[styles.card, front && friend && styles.cardFriend, cardStyles[depth]]}
             >
               <Image
                 source={{ uri }}
@@ -147,11 +164,13 @@ export function MapPin({
   );
 }
 
-// One photo's place in the stack, sliding between resting and fanned out.
-function usePhotoStyle(progress: SharedValue<number>, depth: number) {
-  const rest = REST[depth];
+// One card's place in the stack, sliding between resting and fanned out. A
+// card that starts hidden fades in as it fans out.
+function useCardStyle(progress: SharedValue<number>, depth: number, showsAtRest: boolean) {
+  const rest = showsAtRest ? REST[depth] : HIDDEN;
   const fanned = FANNED[depth];
   return useAnimatedStyle(() => ({
+    opacity: showsAtRest ? 1 : progress.value,
     transform: [
       { translateX: interpolate(progress.value, [0, 1], [rest[0], fanned[0]]) },
       { translateY: interpolate(progress.value, [0, 1], [rest[1], fanned[1]]) },
@@ -168,30 +187,28 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   stack: {
-    width: OUTER,
-    height: OUTER,
-    // Nudged down so the photos peeking out above stay inside the box.
-    marginTop: 8,
+    width: CARD,
+    height: CARD,
   },
-  ring: {
+  // A hairline round the white frame, so the card keeps its edge on a pale map.
+  card: {
     position: 'absolute',
     left: 0,
     top: 0,
-    width: OUTER,
-    height: OUTER,
-    borderRadius: radius.image + RING,
-    borderWidth: RING,
-    borderColor: 'transparent',
-  },
-  ringPlain: {
+    width: CARD,
+    height: CARD,
+    borderRadius: radius.image + borderWidth.hairline,
+    borderWidth: borderWidth.hairline,
     borderColor: colors.hairline,
+    backgroundColor: colors.card,
   },
-  ringFriend: {
+  cardFriend: {
+    borderRadius: radius.image + FRIEND_OUTLINE,
+    borderWidth: FRIEND_OUTLINE,
     borderColor: colors.ratingFriendsBorder,
   },
   photo: {
-    width: PHOTO,
-    height: PHOTO,
+    flex: 1,
     borderRadius: radius.image,
     borderWidth: FRAME,
     borderColor: colors.card,
