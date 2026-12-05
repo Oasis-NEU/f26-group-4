@@ -159,7 +159,7 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
             and tapping it lets you rate the place. */}
         <View style={styles.photoRatings}>
           <CornerRating rating={place.averageRating} position="inline" size="large" />
-          <YourRatingBadge place={place} />
+          <YourRatingBadge place={place} onPhoto />
         </View>
       </View>
 

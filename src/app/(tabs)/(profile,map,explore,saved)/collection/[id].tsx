@@ -1,6 +1,7 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { CollectionFriends } from '@/components/collection-friends';
 import { SavedPlaceRow } from '@/components/saved-place-row';
 import { Icon } from '@/components/ui';
 import {
@@ -103,11 +104,15 @@ export default function CollectionPage() {
       style={styles.page}
       contentContainerStyle={styles.pageContent}
     >
-      {/* Puts the collection's name in the bar at the top of the screen,
-          instead of the route name. */}
+      {/* The bar at the top carries the back arrow and nothing else. No title:
+          the collection's name is on the page itself, which is where every
+          other screen in the app puts it. The bar is the page's own creme so
+          it doesn't sit there as a white stripe. */}
       <Stack.Screen
         options={{
-          title: collection.name,
+          title: '',
+          headerStyle: { backgroundColor: colors.background },
+          headerShadowVisible: false,
           headerLeft: backButton,
           // The + only shows while this collection is allowed to hold another
           // one inside it -- three levels deep is the limit.
@@ -124,6 +129,14 @@ export default function CollectionPage() {
             ) : null,
         }}
       />
+
+      <Text accessibilityRole="header" style={styles.pageTitle}>
+        {collection.name}
+      </Text>
+
+      {/* Who else can see this. "Other Saved" isn't a real collection -- it's
+          every place you've saved -- so there's nobody to share it with. */}
+      {collection.id !== ALL_SAVED_ID && <CollectionFriends collection={collection} />}
 
       {isEmpty && (
         <Text style={styles.emptyText}>
@@ -173,6 +186,13 @@ export default function CollectionPage() {
 }
 
 const styles = StyleSheet.create({
+  // The collection's name, the same big title Saved and Explore use.
+  pageTitle: {
+    fontWeight: '800',
+    fontSize: type.screenTitle,
+    letterSpacing: -1,
+    color: colors.text,
+  },
   page: {
     flex: 1,
     backgroundColor: colors.background,

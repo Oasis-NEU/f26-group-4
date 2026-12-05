@@ -213,10 +213,6 @@ export function PlaceDetails({ place, startAtReviews = false }: PlaceDetailsProp
               <RatingBadge variant="average" rating={place.averageRating} />
             </Pressable>
 
-            {place.friendsRating !== undefined && (
-              <RatingBadge variant="friends" rating={place.friendsRating} />
-            )}
-
             {/* Your own rating once you've given one, otherwise the app's
                 guess. Tapping it lets you rate the place. */}
             <YourRatingBadge place={place} />

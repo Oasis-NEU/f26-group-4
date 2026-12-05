@@ -44,6 +44,8 @@ export const queryKeys = {
     mine: ['collections', 'mine'] as const,
     ofProfile: (ownerId: string) => ['collections', 'profile', ownerId] as const,
     detail: (id: string) => ['collections', 'detail', id] as const,
+    // Who the collection is shared with.
+    members: (id: string) => ['collections', 'members', id] as const,
   },
   profiles: {
     all: ['profiles'] as const,

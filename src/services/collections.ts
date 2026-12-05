@@ -33,6 +33,8 @@
 
 import { isEmptyRules } from '@/lib/collection-rules';
 import { flattenCollections, matchesWithAncestors, rulesOf } from '@/lib/collection-tree';
+import { type SupabaseClient } from '@supabase/supabase-js';
+
 import { currentUserId, supabase } from '@/lib/supabase';
 
 import { getMediaUrl } from './media';
@@ -147,6 +149,76 @@ export async function getCollection(id: string): Promise<Collection | null> {
     .order('created_at');
   if (error) throw error;
   return toTree(data as unknown as CollectionRow[]).find((collection) => collection.id === id) ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// Sharing a collection with friends.
+//
+// A member is someone other than the owner who can see the collection. The
+// owner isn't a row in collection_members -- they're the owner.
+//
+// WHY THESE SWALLOW THEIR ERRORS: the collection_members table arrives with
+// 20261205011203_collection_members.sql, which the tech lead pushes. Until
+// then the table isn't there and asking for it comes back as an error. A
+// collection with nobody on it and a collection we can't ask about look the
+// same on screen -- no faces -- so reading returns an empty list rather than
+// breaking the Saved page for everyone. Writing says so properly, because
+// someone who just tapped "Add" deserves to know it didn't work.
+// ---------------------------------------------------------------------------
+
+// REACHING PAST THE GENERATED TYPES. src/types/database.ts is generated from
+// the schema that has actually been PUSHED, so TypeScript doesn't know
+// collection_members exists yet. This is the only place in the app that goes
+// around those types. When the migration is pushed and the types are
+// regenerated, swap `untypedDb` back to `supabase` here and delete this.
+const untypedDb = supabase as unknown as SupabaseClient;
+
+// One row of collection_members, written out because the generated types
+// don't have it yet either.
+type CollectionMemberRow = { user_id: string };
+
+// Is this the "the table isn't there yet" error, rather than a real problem?
+// 42P01 is Postgres for "undefined table"; PGRST205 is PostgREST not finding
+// it in the schema it knows about.
+function isMissingTable(error: { code?: string } | null): boolean {
+  return error?.code === '42P01' || error?.code === 'PGRST205';
+}
+
+// The ids of everyone the owner has added to a collection, oldest first.
+export async function getCollectionMemberIds(collectionId: string): Promise<string[]> {
+  if (!UUID_PATTERN.test(collectionId)) return [];
+
+  const { data, error } = await untypedDb
+    .from('collection_members')
+    .select('user_id')
+    .eq('collection_id', collectionId)
+    .order('added_at');
+
+  if (error) {
+    if (isMissingTable(error)) return [];
+    throw error;
+  }
+  return (data as CollectionMemberRow[]).map((row) => row.user_id);
+}
+
+// Adds someone to a collection. Only the owner may; row level security is what
+// actually enforces that, not this function.
+export async function addCollectionMember(collectionId: string, userId: string): Promise<void> {
+  const { error } = await untypedDb
+    .from('collection_members')
+    .insert({ collection_id: collectionId, user_id: userId });
+  // Already on it: nothing to do, and not worth an error message.
+  if (error && error.code !== '23505') throw error;
+}
+
+// Takes someone off a collection.
+export async function removeCollectionMember(collectionId: string, userId: string): Promise<void> {
+  const { error } = await untypedDb
+    .from('collection_members')
+    .delete()
+    .eq('collection_id', collectionId)
+    .eq('user_id', userId);
+  if (error) throw error;
 }
 
 // ---------------------------------------------------------------------------

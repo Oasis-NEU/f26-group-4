@@ -6,6 +6,7 @@
 // If you're about to type a colour or a corner radius into a StyleSheet, check
 // here first -- it probably already exists, and using it means your screen
 // updates automatically when the team changes the design.
+export { AvatarStack, type StackPerson } from './avatar-stack';
 export { Button } from './button';
 export { CollectionTile } from './collection-tile';
 export { CornerRating } from './corner-rating';

@@ -1,4 +1,6 @@
 import { CollectionTile } from '@/components/ui';
+import { useCollectionMemberIds } from '@/hooks/use-collections';
+import { useProfilesByIds } from '@/hooks/use-profiles';
 import { everyPlaceIn } from '@/lib/collection-tree';
 import { Collection } from '@/types/collection';
 import { getCountryFlag } from '@/utils/country-flags';
@@ -31,6 +33,11 @@ export function CollectionCard({ collection, index = 0, compact = false, onPress
   // France and Paris counts once.
   const placeCount = everyPlaceIn(collection).length;
 
+  // The friends it's shared with, as faces. Two steps: the ids are on the
+  // collection, the names and photos are on their profiles.
+  const memberIds = useCollectionMemberIds(collection.id).data ?? [];
+  const members = useProfilesByIds(memberIds).data ?? [];
+
   // "4 places", and the country after it when we know one.
   let details = placeCount + (placeCount === 1 ? ' place' : ' places');
 
@@ -60,6 +67,10 @@ export function CollectionCard({ collection, index = 0, compact = false, onPress
       details={details}
       index={index}
       emoji={emoji !== '' ? emoji : undefined}
+      // The country if they're all in one, otherwise how many places -- a real
+      // stamp always has something written under the picture.
+      stampCaption={collection.country ?? details}
+      members={members}
       image={image}
       compact={compact}
       onPress={onPress}

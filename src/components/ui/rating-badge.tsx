@@ -18,8 +18,13 @@ import { borderWidth, colors, radius, spacing, type } from '@/theme';
 // Leave `rating` out to get it. It's shown rather than hidden on purpose --
 // a missing badge looks broken, and this one says "ask me later" instead.
 //
+// `onPhoto` is the version that sits on a photo next to <CornerRating>: the
+// same white pill, the same height, all on one line, so the pair matches. The
+// star keeps its colour, which is what still tells them apart.
+//
 //   <RatingBadge variant="friends" rating={4.8} />
 //   <RatingBadge variant="average" rating={4.6} showLabel={false} />
+//   <RatingBadge variant="forYou" rating={3.9} onPhoto />
 //   <RatingBadge variant="forYou" hint="Add a few interests to your profile." />
 
 type RatingBadgeProps = {
@@ -31,6 +36,7 @@ type RatingBadgeProps = {
   // out by screen readers, so the badge isn't just an unexplained dash.
   hint?: string;
   showLabel?: boolean; // the small word under the number. Off inside tight spaces.
+  onPhoto?: boolean; // the white one-line pill, to sit beside <CornerRating>
 };
 
 // The word under each number.
@@ -40,19 +46,30 @@ const LABELS = {
   forYou: 'You',
 };
 
-export function RatingBadge({ variant, rating, hint, showLabel = true }: RatingBadgeProps) {
+export function RatingBadge({
+  variant,
+  rating,
+  hint,
+  showLabel = true,
+  onPhoto = false,
+}: RatingBadgeProps) {
   // Nothing to show yet: same shape and label, greyed out, with a dash where
-  // the number goes.
+  // the number goes. On a photo it stays the white pill, so the two badges
+  // still line up -- only the star and the dash go grey.
   if (rating === undefined) {
     return (
       <View
-        style={[styles.box, styles.boxUnknown]}
+        style={[styles.box, onPhoto ? styles.boxOnPhoto : styles.boxUnknown]}
         accessibilityLabel={hint ? `${LABELS[variant]}: ${hint}` : undefined}
       >
-        <Text style={[styles.number, styles.textMuted]}>
+        <Text style={[styles.number, onPhoto && styles.numberOnPhoto, styles.textMuted]}>
           <Text style={styles.starUnknown}>★</Text> &ndash;
         </Text>
-        {showLabel && <Text style={[styles.label, styles.textMuted]}>{LABELS[variant]}</Text>}
+        {showLabel && (
+          <Text style={[styles.label, onPhoto && styles.labelOnPhoto, styles.textMuted]}>
+            {LABELS[variant]}
+          </Text>
+        )}
       </View>
     );
   }
@@ -74,13 +91,19 @@ export function RatingBadge({ variant, rating, hint, showLabel = true }: RatingB
     textStyle = styles.textBlue;
   }
 
+  // On a photo every variant wears the same white pill, so it matches the
+  // corner rating beside it; the star's colour is what tells them apart.
   return (
-    <View style={[styles.box, boxStyle]}>
-      <Text style={[styles.number, textStyle]}>
+    <View style={[styles.box, onPhoto ? styles.boxOnPhoto : boxStyle]}>
+      <Text style={[styles.number, onPhoto && styles.numberOnPhoto, onPhoto ? styles.textDark : textStyle]}>
         {/* Only the ★ gets the colour. The number stays dark so it's readable. */}
         <Text style={starStyle}>★</Text> {rating.toFixed(1)}
       </Text>
-      {showLabel && <Text style={[styles.label, textStyle]}>{LABELS[variant]}</Text>}
+      {showLabel && (
+        <Text style={[styles.label, onPhoto && styles.labelOnPhoto, onPhoto ? styles.textMuted : textStyle]}>
+          {LABELS[variant]}
+        </Text>
+      )}
     </View>
   );
 }
@@ -109,12 +132,32 @@ const styles = StyleSheet.create({
   boxUnknown: {
     backgroundColor: colors.fill,
   },
+  // Beside <CornerRating> on a photo: the same white pill, the same 29pt, and
+  // everything on one line instead of stacked.
+  boxOnPhoto: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 29,
+    paddingHorizontal: 10,
+    paddingVertical: 0,
+    borderRadius: radius.ratingRect,
+    backgroundColor: colors.cornerBadgeFill,
+  },
   number: {
     fontWeight: '600',
     fontSize: type.label,
   },
   label: {
     fontSize: 10,
+  },
+  numberOnPhoto: {
+    fontWeight: '700',
+  },
+  // The word sits NEXT to the number here, not under it, so it needs to be
+  // small enough not to make the pill twice as wide.
+  labelOnPhoto: {
+    fontSize: type.tiny,
   },
   textDark: {
     color: colors.text,

@@ -76,6 +76,10 @@ export const colors = {
   scrimNeutral: 'rgba(0,0,0,0.62)',
 
   // --- Specific jobs ---
+  // The passport stamp on a collection tile. See-through white, so the tile's
+  // gradient and the photo still show through behind it.
+  stampFill: 'rgba(255,255,255,0.66)',
+
   // The save/bookmark button turns yellow once a place is saved.
   saved: '#FBD470',
   savedIcon: '#0C0C0C',
@@ -257,6 +261,8 @@ export const letterSpacing = {
 export const borderWidth = {
   ratingBadge: 1.5,
   hairline: 1,
+  // The ring around each face in an overlapping row, so they don't merge.
+  avatarRing: 2,
 };
 
 // ---------------------------------------------------------------------------

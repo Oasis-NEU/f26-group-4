@@ -5,11 +5,14 @@ import { canHoldSubCollection, rulesAbove } from '@/lib/collection-tree';
 import { queryKeys } from '@/lib/query-keys';
 import { checkBadges } from '@/services/badges';
 import {
+  addCollectionMember,
   ALL_SAVED_ID,
   createCollection,
+  getCollectionMemberIds,
   getCollection,
   getCollections,
   getCollectionsForProfile,
+  removeCollectionMember,
   removeFromCollection,
   type NewCollectionFields,
 } from '@/services/collections';
@@ -86,6 +89,52 @@ export function useCreateCollection() {
       queryClient.invalidateQueries({ queryKey: queryKeys.saves.all });
       // Curator (docs/data-layer.md, "Badges") counts your own collections.
       checkBadges().then(() => queryClient.invalidateQueries({ queryKey: queryKeys.badges.all }));
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Sharing a collection with friends.
+// ---------------------------------------------------------------------------
+
+// The ids of everyone a collection is shared with. Empty for "Other Saved",
+// which isn't a real collection, and empty until the collection_members
+// migration is pushed (see src/services/collections.ts).
+export function useCollectionMemberIds(collectionId: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.collections.members(collectionId ?? ''),
+    queryFn:
+      collectionId && collectionId !== ALL_SAVED_ID
+        ? () => getCollectionMemberIds(collectionId)
+        : skipToken,
+  });
+}
+
+type MemberChange = { collectionId: string; userId: string };
+
+// Adds a friend to a collection. Afterwards the collection's faces are
+// refreshed, and so are the collection lists, because a tile shows them too.
+export function useAddCollectionMember() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ collectionId, userId }: MemberChange) => addCollectionMember(collectionId, userId),
+    onSettled: (_data, _error, { collectionId }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.collections.members(collectionId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.collections.all });
+    },
+  });
+}
+
+// Takes a friend off a collection.
+export function useRemoveCollectionMember() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ collectionId, userId }: MemberChange) => removeCollectionMember(collectionId, userId),
+    onSettled: (_data, _error, { collectionId }) => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.collections.members(collectionId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.collections.all });
     },
   });
 }

@@ -21,9 +21,13 @@ import type { Place } from '@/types/place';
 
 type YourRatingBadgeProps = {
   place: Place;
+  // On the feed card it sits on the photo next to the average, so it wears the
+  // same white pill. On Place details it's one of a row of badges on the page,
+  // and keeps its usual pale blue look.
+  onPhoto?: boolean;
 };
 
-export function YourRatingBadge({ place }: YourRatingBadgeProps) {
+export function YourRatingBadge({ place, onPhoto = false }: YourRatingBadgeProps) {
   const forYou = useForYouRating(place);
   const myRating = useMyRating(place.id);
   const userId = useUserId();
@@ -57,7 +61,7 @@ export function YourRatingBadge({ place }: YourRatingBadgeProps) {
         hitSlop={4}
         style={({ pressed }) => pressed && styles.pressed}
       >
-        <RatingBadge variant="forYou" rating={shown} />
+        <RatingBadge variant="forYou" rating={shown} onPhoto={onPhoto} />
       </Pressable>
 
       {isRating && (
