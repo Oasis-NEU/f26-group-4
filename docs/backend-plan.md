@@ -23,7 +23,7 @@ What we want the Supabase backend to do: the tables, who can see what, the funct
 - **Upload keeps its typed city and country.** `create_review()` matches them to a city (ignoring case) or adds one, so there's no city picker yet. Cities people add have no country code; flags still come from `getCountryFlag(country)`.
 - **Slugs are the words the app shows** (`cafe`, `families`, `remote work`), so chips and `src/utils/tag-emoji.ts` keep working. Emojis stay in `tag-emoji.ts`; `place_types` has no emoji column.
 - **12 background accounts, not 11.** The mocks had two Kenji reviews of the same place, so `anneke.v` became a background account.
-- **Demo photos are links for now.** Seed rows hold the mock's picsum and pravatar URLs, which `getMediaUrl` passes through. Files in `supabase/seed/photos/` still work, and replace them.
+- **Demo photos are files.** The review photos are in `supabase/seed/photos/`, from Wikimedia Commons under free licences (`photos/CREDITS.md` credits each one). The three demo avatars are still pravatar links, which `getMediaUrl` passes through.
 - **The reset needs no database password.** It runs the SQL through `npx supabase db query`, wrapped in one `do` block (one statement, one transaction). On the shared project it needs only the secret key and a linked CLI.
 - **The functions the app calls are plain** (`security invoker`) and ask helpers in `private` for anything private, as [Functions that skip RLS](#functions-that-skip-rls) describes. `create_review()` takes one `post` JSON argument.
 - **Likes** attach to the review a Feed card shows. Writing comments is still to build (the table exists).
@@ -435,8 +435,9 @@ supabase/
   migrations/          the schema, plus the fixed lists (see below)
   seed/
     accounts.json      every demo and background account
-    photos/            demo photos and avatars, already resized
-    00_helpers.sql     seed.user() and seed.id()
+    photos/            demo photos, already resized, and CREDITS.md
+    00_helpers.sql     seed.user(), seed.id(), seed.city() and seed.interest()
+    05_cities.sql      cities the demo needs beyond the fixed list
     10_people.sql      profiles, locations, settings, interests, goals
     20_places.sql      places, reviews, review photos
     30_saved.sql       saves, collections
@@ -445,15 +446,15 @@ supabase/
     reset.mjs          the one command that rebuilds it all
 ```
 
-The fixed lists go in migrations, not seed files, because the app needs them in every project and a reset should never touch them: the 14 cities from `profile-cities.ts` (they cover every mock place's city), the place types and suited-for tags (Upload's lists and the mock data's, merged and lowercased), and the 12 starter interests.
+The fixed lists go in migrations, not seed files, because the app needs them in every project and a reset should never touch them: the 14 cities from `profile-cities.ts` (they covered every mock place's city), the place types and suited-for tags (Upload's lists and the mock data's, merged and lowercased), and the 12 starter interests. The demo places reach further than those 14 cities, so `05_cities.sql` adds the other cities they need, only where they're missing.
 
 ### Rules for adding data
 
 1. **One file per system.** Add rows to your system's file. A new system gets a new file with the next free number.
 2. **Files run in number order.** A file can only point at accounts and at rows from lower-numbered files.
-3. **No pasted ids.** People are `seed.user('folake')`. Everything else has a readable key: `seed.id('place', 'da-nino')` always gives the same id (it's `md5('place:da-nino')::uuid`), so other files can point at it and a reset rebuilds the same rows. Keys only need to be unique within their kind.
+3. **No pasted ids.** People are `seed.user('folake')`, and cities are `seed.city('Kyoto', 'Japan')` (someone may have added the city through Upload under another id). Everything else has a readable key: `seed.id('place', 'da-nino')` always gives the same id (it's `md5('place:da-nino')::uuid`), so other files can point at it and a reset rebuilds the same rows. Keys only need to be unique within their kind.
 4. **Dates are relative to today:** `now() - interval '3 days'`, `current_date + 5`. The demo looks current whenever it's rebuilt.
-5. **Photos by file name.** Put the file in `seed/photos/` and use `seed/<file name>` as its path. A full `https://` link works too (the placeholders do this), but a file can't disappear on demo day.
+5. **Photos by file name.** Put the file in `seed/photos/` and use `seed/<file name>` as its path, and add a line for it to `photos/CREDITS.md` if you didn't take it yourself. Resize it first: at most 1280 px on the long side, like Upload does. A full `https://` link works too, but a file can't disappear on demo day.
 6. **Files never delete.** The reset clears old rows first. A file inserts its rows, updates the ones sign-up already made (profiles, settings, locations), and upserts rows no account owns, such as places (`on conflict (id) do update`), so running it again replaces them.
 
 A typo fails loudly: a wrong username or key breaks the run with a foreign-key error instead of quietly loading half the data.
@@ -463,7 +464,7 @@ A typo fails loudly: a wrong username or key breaks the run with a foreign-key e
 `accounts.json` lists every account, one line each, e.g. `{ "username": "folake", "name": "Folake", "role": "demo" }`. Emails are `<username>@example.com`, all with one shared password.
 
 - **demo:** Folake, Kenji and Amara, who get the sign-in buttons.
-- **background:** the 12 people who wrote the other mock reviews (`dgonzalez`, `s.whitfield`, `anneke.v` and 9 more). Every review needs a real author, and one person can only review a place once, which is why `anneke.v` isn't Kenji.
+- **background:** the 17 people who write the other reviews (`dgonzalez`, `s.whitfield`, `anneke.v` and 14 more). Every review needs a real author, and one person can only review a place once, which is why `anneke.v` isn't Kenji. Each has a bio and a home city that matches where they post most (Diego in Mexico City, Yuki in Kyoto, Min-ji in Seoul), so their profiles make sense when someone taps their name on a card. They're hidden from Suggested friends.
 
 For your own testing, make your own account in the app. Resets don't touch it.
 

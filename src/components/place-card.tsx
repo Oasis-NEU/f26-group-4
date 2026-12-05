@@ -49,9 +49,11 @@ const PHOTO_HEIGHT_RATIO = 0.98;
 const PHOTO_INSET = 14;
 
 export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: PlaceCardProps) {
-  // The cover image first, then every photo people posted (videos can't play in the strip)
+  // The cover image first, then every photo people posted (videos can't play in the strip).
+  // The cover is usually one of those photos (a place without its own cover uses the newest
+  // one), so repeats are dropped, as Place details does, or the strip opens on the same photo twice.
   const photos = place.media.filter((item) => item.type === 'photo').map((item) => item.url);
-  const images = [place.coverImage, ...photos];
+  const images = [...new Set([place.coverImage, ...photos])];
   // The newest review with something in it (words or photos) shows when there
   // is one, otherwise the description. A rating on its own, from tapping the
   // "You" badge, is a review too, but there's nothing in it to put on a card.

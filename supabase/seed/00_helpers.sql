@@ -31,6 +31,28 @@ as $$
   select md5(kind || ':' || key)::uuid;
 $$;
 
+-- A city's id from its name and country: seed.city('Kyoto', 'Japan').
+-- Looked up rather than typed, because someone may have added the city
+-- through Upload before 05_cities.sql did, under an id like 'kyoto-japan'.
+-- There's only ever one per name and country (a unique index), whatever its id.
+-- A typo stops the run.
+create or replace function seed.city(city_name text, country_name text)
+returns text
+language plpgsql stable
+set search_path = ''
+as $$
+declare
+  v_id text;
+begin
+  select c.id into v_id from public.cities c
+  where lower(c.name) = lower(city_name) and lower(c.country) = lower(country_name);
+  if v_id is null then
+    raise exception 'seed.city: no city named % in %. Is it in 05_cities.sql?', city_name, country_name;
+  end if;
+  return v_id;
+end;
+$$;
+
 -- A starter interest's id from its slug ('hiking'). A typo stops the run.
 create or replace function seed.interest(wanted text)
 returns uuid
