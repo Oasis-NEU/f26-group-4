@@ -12,12 +12,17 @@ import {
 } from '@/hooks/use-interests';
 import { borderWidth, colors, radius, spacing, type } from '@/theme';
 import type { Interest } from '@/types/interest';
+import { capitalize } from '@/utils/capitalize';
 import { getTagEmoji } from '@/utils/tag-emoji';
 
 // The interest chips look like filter pills (docs/design/components.md
 // #filter-pills): white with a hairline when off, black when picked, emoji
 // first. They're drawn here rather than with FilterPill because each one can
 // also carry a little "New" or a popularity count after the name.
+//
+// Like FilterPill and Tag, a chip capitalises the name only for showing
+// ("remote work" reads "Remote Work"), so it matches the interests on the
+// profile. The name itself is left as it's stored.
 
 const NO_INTERESTS: Interest[] = [];
 
@@ -103,7 +108,7 @@ export function EditInterestsPanel({ visible, onClose, userId, selectedIds, onCh
       >
         <Text style={[styles.chipText, isSelected && styles.chipTextSelected]}>
           {emoji ? `${emoji} ` : ''}
-          {interest.name}
+          {capitalize(interest.name)}
         </Text>
         {isNew && <Text style={[styles.chipExtra, isSelected && styles.chipExtraSelected]}>New</Text>}
         {showCount && (
