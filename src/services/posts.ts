@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { deleteMedia, uploadMedia } from './media';
 
 import { validatePost } from '@/utils/validate-post';
+import { tidyWebsite } from '@/utils/validate-website';
 
 import type { UploadFields } from '@/types/upload-fields';
 
@@ -41,6 +42,10 @@ export async function createPost(fields: UploadFields): Promise<SavedPost> {
         longitude: fields.longitude ?? null,
         place_type: fields.placeType,
         suited_for: fields.suitedFor,
+        // https:// put back on if they left it off. Empty becomes null so the
+        // place has no website rather than an empty one.
+        website: tidyWebsite(fields.website) || null,
+        website_label: fields.websiteLabel || null,
         rating: fields.rating,
         body: fields.reviewText.trim(),
         media: uploaded.map((path, index) => ({ path, caption: (photos[index].caption ?? '').trim() })),

@@ -18,7 +18,7 @@ import { AuthInput } from '@/components/auth-input';
 import { DiscardChangesModal } from '@/components/discard-changes-modal';
 import { RatingStars } from '@/components/rating-stars';
 import { SearchTagField } from '@/components/search-tag-field';
-import { KeyboardSafeView } from '@/components/ui';
+import { FilterPill, KeyboardSafeView } from '@/components/ui';
 import { UploadMediaPicker } from '@/components/upload-media-picker';
 import { useSession } from '@/hooks/use-session';
 import { useCitySearch } from '@/hooks/use-cities';
@@ -28,6 +28,7 @@ import { useCreatePost } from '@/hooks/use-reviews';
 import { COUNTRY_NAMES } from '@/lib/countries';
 import type { UploadFields } from '@/types/upload-fields';
 import { validatePost } from '@/utils/validate-post';
+import { WEBSITE_LABELS } from '@/utils/validate-website';
 
 // ---------------------------------------------------------------------------
 // NOTE (Ruby, from the collections work) -- this page isn't mine, so here's
@@ -77,6 +78,8 @@ function emptyFields(): UploadFields {
     media: [],
     placeType: '',
     suitedFor: [],
+    website: '',
+    websiteLabel: '',
   };
 }
 
@@ -491,6 +494,36 @@ export default function UploadPage() {
           />
 
           <FieldError message={errors.country} />
+
+          {/* Optional. Somewhere to book a table, buy a ticket, or just the
+              place's own site. https:// is added for you if you leave it off,
+              and an http:// address is turned away -- see
+              src/utils/validate-website.ts. */}
+          <AuthInput
+            appearance="outlined"
+            error={errors.website}
+            disabled={isPosting}
+            label="Website"
+            value={fields.website}
+            onChangeText={(text) => updateField('website', text)}
+          />
+
+          {/* What kind of link it is. Only worth asking once there IS a link. */}
+          {fields.website.trim() !== '' && (
+            <View style={styles.linkTypes}>
+              {WEBSITE_LABELS.map((option) => (
+                <FilterPill
+                  surface
+                  key={option}
+                  label={option}
+                  selected={fields.websiteLabel === option}
+                  onPress={() =>
+                    updateField('websiteLabel', fields.websiteLabel === option ? '' : option)
+                  }
+                />
+              ))}
+            </View>
+          )}
             </>
           )}
 
@@ -530,7 +563,6 @@ export default function UploadPage() {
                 showAllResults
                 label="Place type *"
                 placeholder="Cafe, museum, garden…"
-                hint="Pick one."
                 multiple={false}
                 selected={fields.placeType ? [fields.placeType] : []}
                 onChange={(selected) =>
@@ -556,9 +588,8 @@ export default function UploadPage() {
           <SearchTagField
             appearance="outlined"
             showAllResults
-            label="Suited for — optional"
+            label="Suited for"
             placeholder="Solo, adventure, budget…"
-            hint="Help people with similar interests discover this place."
             selected={fields.suitedFor}
             onChange={(selected) =>
               updateField('suitedFor', selected)
@@ -679,6 +710,8 @@ const styles = StyleSheet.create({
   label: { color: colors.text, fontSize: type.body, fontWeight: '600', marginBottom: spacing.sm },
   review: { minHeight: 144, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.line, borderRadius: radius.card, padding: spacing.lg, fontSize: type.body, lineHeight: 22, color: colors.text, textAlignVertical: 'top', marginBottom: spacing.lg },
   invalidInput: { borderColor: colors.roseText },
+  // The "what kind of link is it" pills under the Website box.
+  linkTypes: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginBottom: spacing.xl },
   fieldError: { color: colors.roseText, fontSize: type.label, lineHeight: 20, marginBottom: spacing.md },
   errorBanner: { color: colors.roseText, backgroundColor: colors.fill, padding: spacing.lg, borderRadius: radius.card, marginBottom: spacing.lg, lineHeight: 21 },
   actions: { gap: spacing.sm, marginTop: spacing.xl },

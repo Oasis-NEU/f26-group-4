@@ -40,7 +40,10 @@ export const colors = {
   periwinkleText: '#3A48E8',
 
   // --- Surfaces (things we put other things on top of) ---
-  background: '#FFFFFF', // the page itself
+  // The page itself: the warm creme from the design reference, the same colour
+  // Explore uses. Every screen reads this, so they all match. White things --
+  // cards, sheets, the round buttons -- sit on top of it and use `card`.
+  background: '#FBF9F5',
   card: '#FFFFFF', // cards sitting on the page
   fill: '#F3F3F5', // the light grey used for plain chips and search fields
   line: '#EEEEF1', // the only line in the whole system: under the tab bar
@@ -50,7 +53,7 @@ export const colors = {
   // already exists changes colour. Explore and the Map use them. When the
   // tokens step lands (docs/design/implementation-plan.md, step 1) `background`
   // takes the canvas value and `line` the hairline value, and these two go.
-  canvas: '#FBF9F5', // the warm paper behind a screen; white things sit on it
+  canvas: '#FBF9F5', // the same creme as `background`; kept so the screens already using it don't change
   hairline: '#E7E5E0', // the 1px outline on a white control sitting on the canvas
   textOnPhotoMuted: 'rgba(255,255,255,0.85)', // the second line of text on a photo
 

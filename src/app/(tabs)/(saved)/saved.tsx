@@ -78,10 +78,14 @@ export default function SavedPage() {
 
   // "Other Saved" is always the first card. It isn't a real collection the user made,
   // so it gets built here out of every saved place.
+  // allSavedPlaces comes back NEWEST first, but a real collection's places come
+  // back oldest first. The card takes its picture from the last place in the
+  // list, so this is flipped to match. Only the card uses it -- opening it
+  // loads the places again in their own order.
   const allSavedCard: Collection = {
     id: ALL_SAVED_ID,
     name: 'Other Saved',
-    places: allSavedPlaces,
+    places: [...allSavedPlaces].reverse(),
   };
 
   // Expo Router checks these paths, so the route is named with [id] in it and the
@@ -208,11 +212,13 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     color: colors.text,
   },
-  // Heading on the left, + on the right.
+  // Heading on the left, + on the right. The space on top keeps it clear of
+  // the filter pills above.
   sectionRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    paddingTop: spacing.md,
   },
   // A pill, the same shape and colours as the secondary Button in the design
   // system -- it isn't <Button /> itself only because that doesn't take an icon.

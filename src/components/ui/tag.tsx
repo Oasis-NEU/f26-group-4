@@ -1,6 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing, type } from '@/theme';
+import { capitalize } from '@/utils/capitalize';
 import { getTagEmoji } from '@/utils/tag-emoji';
 
 // A tag pill: "cafe", "skiers", "remote work".
@@ -9,6 +10,9 @@ import { getTagEmoji } from '@/utils/tag-emoji';
 // readable, and this is the only place that pairing is written down.
 //
 //   <Tag label="skiers" />
+//
+// Tags are stored lower case, so the label is capitalised for showing: "skiers"
+// is drawn as "Skiers". Pass the label as it's stored and let this do it.
 
 type TagProps = {
   label: string;
@@ -24,7 +28,7 @@ export function Tag({ label, size = 'medium', showEmoji = true }: TagProps) {
     <View style={[styles.tag, size === 'small' && styles.tagSmall]}>
       <Text style={[styles.text, size === 'small' && styles.textSmall]}>
         {emoji !== '' ? emoji + ' ' : ''}
-        {label}
+        {capitalize(label)}
       </Text>
     </View>
   );

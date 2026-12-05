@@ -1,12 +1,12 @@
 import { useState, type ReactNode } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button, FilterPill, IconButton, SearchField, SectionHeading } from '@/components/ui';
 import { colors, letterSpacing, radius, spacing, type } from '@/theme';
 import { toggle } from '@/utils/toggle';
 
 // The search field with a round filters button beside it. The button opens a
-// sheet of filters (place type and suited for).
+// sheet of filters (countries, place type and suited for).
 // Used by Explore and the Map. It holds no data itself: the screen owns the text and the
 // chosen filters and passes them in, then re-fetches when they change.
 //
@@ -23,6 +23,11 @@ type SearchFilterBarProps = {
   onChangeSuitedFor: (values: string[]) => void;
   placeTypeOptions: string[]; // every place type to choose from
   suitedForOptions: string[]; // every suited-for tag to choose from
+  // Optional Countries section: one pill per country that has places in it.
+  // Only screens that pass onChangeCountries show it (Explore).
+  countries?: string[];
+  onChangeCountries?: (values: string[]) => void;
+  countryOptions?: string[];
   // Optional 'My posts' switch. Only screens that pass onChangeOnlyMine show the Posts section (the Map).
   onlyMine?: boolean;
   onChangeOnlyMine?: (value: boolean) => void;
@@ -36,6 +41,68 @@ type SearchFilterBarProps = {
   floating?: boolean;
 };
 
+// One section's pills, laid out in three rows that you swipe sideways. The
+// lists keep growing -- anyone posting can add a new "suited for" tag -- so a
+// block that wrapped downwards would push the Done button off the bottom of
+// the sheet. Three rows is a compromise: you see plenty at once, and the
+// sheet's height never changes however many tags there are.
+//
+// The pills are dealt out across the rows like cards (first, second, third,
+// first, ...), which keeps the three rows roughly the same length. A section
+// with one or two pills only draws the rows it needs.
+//
+// The negative margin cancels the sheet's padding so the pills can scroll all
+// the way to the screen's edge, and the padding on the content puts the first
+// one back where it belongs.
+
+const PILL_ROWS = 3;
+
+type PillGridProps = {
+  options: string[];
+  isSelected: (option: string) => boolean;
+  onToggle: (option: string) => void;
+};
+
+function PillGrid({ options, isSelected, onToggle }: PillGridProps) {
+  // Deal the options into three rows.
+  const rows: string[][] = [];
+  for (let i = 0; i < PILL_ROWS; i++) {
+    rows.push([]);
+  }
+  for (let i = 0; i < options.length; i++) {
+    rows[i % PILL_ROWS].push(options[i]);
+  }
+
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={styles.chipScroller}
+      contentContainerStyle={styles.chipRows}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={styles.chipRowsInner}>
+        {rows.map((row, rowIndex) =>
+          // An empty row would still take up space, so it isn't drawn.
+          row.length === 0 ? null : (
+            <View key={rowIndex} style={styles.chipRow}>
+              {row.map((option) => (
+                <FilterPill
+                  surface
+                  key={option}
+                  label={option}
+                  selected={isSelected(option)}
+                  onPress={() => onToggle(option)}
+                />
+              ))}
+            </View>
+          ),
+        )}
+      </View>
+    </ScrollView>
+  );
+}
+
 export function SearchFilterBar({
   query,
   onChangeQuery,
@@ -46,6 +113,9 @@ export function SearchFilterBar({
   onChangeSuitedFor,
   placeTypeOptions,
   suitedForOptions,
+  countries = [],
+  onChangeCountries,
+  countryOptions = [],
   onlyMine,
   onChangeOnlyMine,
   onlyFriends,
@@ -54,7 +124,8 @@ export function SearchFilterBar({
   floating = false,
 }: SearchFilterBarProps) {
   const [open, setOpen] = useState(false);
-  const activeCount = placeTypes.length + suitedFor.length + (onlyMine ? 1 : 0) + (onlyFriends ? 1 : 0);
+  const activeCount =
+    placeTypes.length + suitedFor.length + countries.length + (onlyMine ? 1 : 0) + (onlyFriends ? 1 : 0);
 
   return (
     <View style={styles.bar}>
@@ -87,7 +158,7 @@ export function SearchFilterBar({
           {(onChangeOnlyMine || onChangeOnlyFriends) && (
             <View style={styles.section}>
               <SectionHeading>Posts</SectionHeading>
-              <View style={styles.chips}>
+              <View style={styles.chipRow}>
                 {onChangeOnlyMine && (
                   <FilterPill surface label="my posts" selected={!!onlyMine} onPress={() => onChangeOnlyMine(!onlyMine)} />
                 )}
@@ -103,34 +174,33 @@ export function SearchFilterBar({
             </View>
           )}
 
+          {onChangeCountries && countryOptions.length > 0 && (
+            <View style={styles.section}>
+              <SectionHeading>Countries</SectionHeading>
+              <PillGrid
+                options={countryOptions}
+                isSelected={(option) => countries.includes(option)}
+                onToggle={(option) => onChangeCountries(toggle(countries, option))}
+              />
+            </View>
+          )}
+
           <View style={styles.section}>
             <SectionHeading>Place type</SectionHeading>
-            <View style={styles.chips}>
-              {placeTypeOptions.map((option) => (
-                <FilterPill
-                  surface
-                  key={option}
-                  label={option}
-                  selected={placeTypes.includes(option)}
-                  onPress={() => onChangePlaceTypes(toggle(placeTypes, option))}
-                />
-              ))}
-            </View>
+            <PillGrid
+              options={placeTypeOptions}
+              isSelected={(option) => placeTypes.includes(option)}
+              onToggle={(option) => onChangePlaceTypes(toggle(placeTypes, option))}
+            />
           </View>
 
           <View style={styles.section}>
             <SectionHeading>Suited for</SectionHeading>
-            <View style={styles.chips}>
-              {suitedForOptions.map((option) => (
-                <FilterPill
-                  surface
-                  key={option}
-                  label={option}
-                  selected={suitedFor.includes(option)}
-                  onPress={() => onChangeSuitedFor(toggle(suitedFor, option))}
-                />
-              ))}
-            </View>
+            <PillGrid
+              options={suitedForOptions}
+              isSelected={(option) => suitedFor.includes(option)}
+              onToggle={(option) => onChangeSuitedFor(toggle(suitedFor, option))}
+            />
           </View>
 
           <View style={styles.sheetButtons}>
@@ -140,6 +210,7 @@ export function SearchFilterBar({
               onPress={() => {
                 onChangePlaceTypes([]);
                 onChangeSuitedFor([]);
+                onChangeCountries?.([]);
                 onChangeOnlyMine?.(false);
                 onChangeOnlyFriends?.(false);
               }}
@@ -197,9 +268,24 @@ const styles = StyleSheet.create({
   section: {
     gap: spacing.md,
   },
-  chips: {
+  // The scroller itself, pulled out to the edges of the sheet.
+  chipScroller: {
+    marginHorizontal: -spacing.page,
+    // Without this a horizontal ScrollView inside a column tries to be as tall
+    // as the sheet.
+    flexGrow: 0,
+  },
+  chipRows: {
+    paddingHorizontal: spacing.page,
+  },
+  // The three rows, stacked.
+  chipRowsInner: {
+    gap: spacing.sm,
+  },
+  // One row of pills.
+  chipRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: spacing.sm,
   },
   sheetButtons: {

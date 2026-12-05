@@ -10,7 +10,7 @@ import { LikeButton } from '@/components/like-button';
 import { MediaStrip } from '@/components/media-strip';
 import { OpenReview } from '@/components/open-review';
 import { POST_ACTION_PADDING } from '@/components/post-action';
-import { CornerRating, RatingBadge } from '@/components/ui';
+import { CornerRating } from '@/components/ui';
 import { usePlaceSave } from '@/components/use-place-save';
 import { UserChip } from '@/components/user-chip';
 import { YourRatingBadge } from '@/components/your-rating-badge';
@@ -26,11 +26,11 @@ import { getTagEmoji } from '@/utils/tag-emoji';
 // One place in the Explore feed, laid out as a photo post
 // (docs/design/components.md#feed-post):
 //
-//   - a big rounded photo you can swipe, with who posted in the top-left, the
-//     average rating in the top-right, and the place's name and where it is
-//     written across the bottom, on a darkened strip so it can be read
-//   - under it, a row of buttons (like, comment, save), with the two ratings
-//     that are about YOU on the right: your friends', and You (tap it to rate)
+//   - a big rounded photo you can swipe, with who posted in the top-left, both
+//     ratings in the top-right (the average, and You -- tap it to rate), and
+//     the place's name and where it is written across the bottom, on a
+//     darkened strip so it can be read
+//   - under it, a row of buttons (like, comment, save)
 //   - then one caption (the newest review, or the description) and "See more"
 //
 // The screen decides where tapping it goes. Saving and liking happen here, through
@@ -153,7 +153,14 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
           </View>
         )}
 
-        <CornerRating rating={place.averageRating} position="topRight" size="large" />
+        {/* Both ratings together in the top-right: the average everyone gave,
+            then You. "You" is your own rating once you've given one, otherwise
+            the app's guess (greyed out with a dash when it can't guess yet),
+            and tapping it lets you rate the place. */}
+        <View style={styles.photoRatings}>
+          <CornerRating rating={place.averageRating} position="inline" size="large" />
+          <YourRatingBadge place={place} />
+        </View>
       </View>
 
       <View style={styles.footer}>
@@ -171,15 +178,6 @@ export const PlaceCard = memo(function PlaceCard({ place, width, onPress }: Plac
           <BookmarkButton isSaved={isSaved} onPress={toggleSave} />
         </View>
 
-        {/* The average is on the photo. These two are the ones about you: what
-            your friends think, and You. Friends only appears when there's a
-            number. You is always drawn: your own rating once you've given one,
-            otherwise the app's guess (greyed out with a dash when it can't
-            guess yet), and tapping it lets you rate the place. */}
-        <View style={styles.ratings}>
-          {place.friendsRating !== undefined && <RatingBadge variant="friends" rating={place.friendsRating} />}
-          <YourRatingBadge place={place} />
-        </View>
       </View>
 
       {openCommentReviewId && (
@@ -258,16 +256,21 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: PHOTO_INSET,
     left: PHOTO_INSET,
-    // Leaves room for the rating on the other side.
-    maxWidth: '60%',
+    // Leaves room for the two ratings on the other side.
+    maxWidth: '45%',
+  },
+  // The average and You, side by side in the photo's top-right corner.
+  photoRatings: {
+    position: 'absolute',
+    top: PHOTO_INSET,
+    right: PHOTO_INSET,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
   },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    // On a narrow phone the ratings drop to a second line rather than squash.
-    flexWrap: 'wrap',
-    gap: spacing.sm,
     marginTop: spacing.sm,
   },
   // Pulled left by the buttons' own padding, so the heart lines up with the
@@ -276,11 +279,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginLeft: -POST_ACTION_PADDING,
-  },
-  ratings: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
   },
   caption: {
     marginTop: spacing.md,

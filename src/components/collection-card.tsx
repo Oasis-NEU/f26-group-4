@@ -14,6 +14,17 @@ type CollectionCardProps = {
   onPress?: () => void;
 };
 
+// Turns an id into a number, by adding up its letters. Always the same number
+// for the same id, which is the point -- it's how each collection gets its own
+// photo out of the list without that photo changing as you scroll.
+function idNumber(id: string): number {
+  let total = 0;
+  for (let i = 0; i < id.length; i++) {
+    total = total + id.charCodeAt(i);
+  }
+  return total;
+}
+
 export function CollectionCard({ collection, index = 0, compact = false, onPress }: CollectionCardProps) {
   // Count the places in this collection plus any inside its sub-collections,
   // all the way down, so "Europe Trip" shows 4 rather than 0. A place in both
@@ -33,13 +44,23 @@ export function CollectionCard({ collection, index = 0, compact = false, onPress
   // that's the one thing we actually know.
   const emoji = collection.country !== undefined ? getCountryFlag(collection.country) : '';
 
+  // The picture on the tile. Collections don't have a cover of their own yet,
+  // so when there isn't one we borrow one of the places inside. Which one is
+  // picked from the collection's id rather than at random, so neighbouring
+  // tiles show different photos but a tile doesn't flicker through them every
+  // time the screen redraws. A collection with nothing in it has no picture,
+  // and the tile just shows its gradient.
+  const places = everyPlaceIn(collection);
+  const pickedPlace = places.length > 0 ? places[idNumber(collection.id) % places.length] : undefined;
+  const image = collection.coverImage ?? pickedPlace?.coverImage;
+
   return (
     <CollectionTile
       name={collection.name}
       details={details}
       index={index}
       emoji={emoji !== '' ? emoji : undefined}
-      image={collection.coverImage}
+      image={image}
       compact={compact}
       onPress={onPress}
     />

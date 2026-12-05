@@ -27,6 +27,12 @@ export type UploadFields = {
   // Multiple tags, such as "solo" and "adventure".
   suitedFor: string[];
 
+  // The place's link, and what kind of link it is ('booking', 'reservations',
+  // 'general website', 'other'). Both optional -- plenty of places don't have
+  // one. See src/utils/validate-website.ts.
+  website: string;
+  websiteLabel: string;
+
   // Where a new place is, from the photo's GPS data or by looking up the address.
   // Optional: a place without them just stays off the map.
   latitude?: number;

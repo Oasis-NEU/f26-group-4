@@ -3,6 +3,7 @@ import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } fr
 
 import { Icon } from '@/components/ui';
 import { colors, radius, spacing, type } from '@/theme';
+import { capitalize } from '@/utils/capitalize';
 
 // A "type to find it" picker, for lists too long to show as a row of pills.
 //
@@ -25,6 +26,11 @@ import { colors, radius, spacing, type } from '@/theme';
 //
 // `allowNew` adds an "Add ..." row when what you typed isn't in the list, for
 // the places where anything typed still works (a city name).
+//
+// Tags are stored lower case ("remote work"), so everything you SEE here -- the
+// results, the chips -- is capitalised on the way out. What's passed back to
+// onChange is always the stored spelling, never the capitalised one, or the
+// tag would stop matching itself.
 
 type SearchTagFieldProps = {
   label: string;
@@ -191,10 +197,10 @@ export function SearchTagField({
               onPress={() => remove(value)}
               disabled={disabled}
               accessibilityRole="button"
-              accessibilityLabel={'Remove ' + value}
+              accessibilityLabel={'Remove ' + capitalize(value)}
               style={styles.chip}
             >
-              <Text style={styles.chipText}>{value}</Text>
+              <Text style={styles.chipText}>{capitalize(value)}</Text>
               <Icon name="close" size={14} color={colors.textOnDark} />
             </Pressable>
           ))}
@@ -238,7 +244,7 @@ export function SearchTagField({
               accessibilityRole="button"
               style={styles.resultRow}
             >
-              <Text style={styles.resultText}>{result}</Text>
+              <Text style={styles.resultText}>{capitalize(result)}</Text>
             </Pressable>
           ))}
 
@@ -250,7 +256,7 @@ export function SearchTagField({
               accessibilityRole="button"
               style={styles.resultRow}
             >
-              <Text style={styles.addNewText}>Add &ldquo;{typed}&rdquo;</Text>
+              <Text style={styles.addNewText}>Add &ldquo;{capitalize(typed)}&rdquo;</Text>
             </Pressable>
           )}
         </ScrollView>

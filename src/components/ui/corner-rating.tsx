@@ -24,7 +24,9 @@ import { colors, radius, type } from '@/theme';
 
 type CornerRatingProps = {
   rating: number;
-  position?: 'topRight' | 'bottomLeft';
+  // 'inline' takes it out of the corner and lets a parent place it, so it can
+  // be grouped with another badge instead of floating on its own.
+  position?: 'topRight' | 'bottomLeft' | 'inline';
   size?: 'small' | 'large';
 };
 
@@ -34,14 +36,17 @@ const LARGE_INSET = 14;
 export function CornerRating({ rating, position = 'bottomLeft', size = 'small' }: CornerRatingProps) {
   const large = size === 'large';
 
-  // How far in from the corner it sits.
-  const corner =
-    position === 'topRight'
-      ? { top: large ? LARGE_INSET : 8, right: large ? LARGE_INSET : 8 }
-      : { bottom: large ? LARGE_INSET : 4, left: large ? LARGE_INSET : 4 };
+  // How far in from the corner it sits. 'inline' doesn't float at all -- the
+  // parent decides where it goes.
+  let corner;
+  if (position === 'topRight') {
+    corner = { top: large ? LARGE_INSET : 8, right: large ? LARGE_INSET : 8 };
+  } else if (position === 'bottomLeft') {
+    corner = { bottom: large ? LARGE_INSET : 4, left: large ? LARGE_INSET : 4 };
+  }
 
   return (
-    <View style={[styles.badge, large && styles.badgeLarge, corner]}>
+    <View style={[styles.badge, position === 'inline' && styles.inline, large && styles.badgeLarge, corner]}>
       <Text style={[styles.star, large && styles.starLarge]}>★</Text>
       <Text style={[styles.text, large && styles.textLarge]}>{rating.toFixed(1)}</Text>
     </View>
@@ -58,6 +63,10 @@ const styles = StyleSheet.create({
     borderRadius: radius.rating,
     paddingHorizontal: 6,
     paddingVertical: 2,
+  },
+  // Sits in the normal flow instead of floating in a corner.
+  inline: {
+    position: 'relative',
   },
   badgeLarge: {
     height: 29,

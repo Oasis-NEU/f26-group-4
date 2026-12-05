@@ -21,12 +21,10 @@ import { spacing } from '@/theme';
 // src/lib/suggestions.ts.
 
 // A fixed size, because they sit in a row that scrolls sideways -- they can't
-// stretch to fit the screen the way the old grid's tiles did. Tall rather than
-// wide, like the photo on a collection card, and narrow enough that on a
-// 390pt phone the third one peeks in from the right: that's what tells you the
-// row scrolls.
-const TILE_WIDTH = 150;
-const TILE_HEIGHT = 200;
+// stretch to fit the screen the way the old grid's tiles did. Square, and
+// narrow enough that on a 390pt phone the third one peeks in from the right:
+// that's what tells you the row scrolls.
+const TILE_SIZE = 160;
 
 type SuggestionStripProps = {
   // The id of the tile that's switched on, or null if none is.
@@ -71,8 +69,8 @@ export function SuggestionStrip({ selectedId, onSelect }: SuggestionStripProps) 
             <SuggestionTile
               key={suggestion.id}
               suggestion={suggestion}
-              width={TILE_WIDTH}
-              height={TILE_HEIGHT}
+              width={TILE_SIZE}
+              height={TILE_SIZE}
               selected={isSelected}
               // Tapping the one that's already on turns it off, so the row is
               // its own way of clearing the filter.

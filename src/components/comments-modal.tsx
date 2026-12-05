@@ -12,6 +12,7 @@ import {
 
 import { KeyboardSafeView } from '@/components/ui';
 import { useAddReviewComment, useReviewComments } from '@/hooks/use-reviews';
+import { colors } from '@/theme';
 
 type CommentsModalProps = {
   reviewId: string;
@@ -120,7 +121,7 @@ const styles = StyleSheet.create({
   sheet: {
     maxHeight: '60%',
     minHeight: 200,
-    backgroundColor: '#fff',
+    backgroundColor: colors.card,
     borderTopLeftRadius: 16,
     borderTopRightRadius: 16,
     padding: 16,

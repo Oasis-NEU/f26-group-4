@@ -1,6 +1,7 @@
 // Upload's form check: which fields still need something before a post can be saved.
 // It never touches the database, so it lives here rather than in src/services/.
 import type { UploadFields } from '@/types/upload-fields';
+import { websiteError } from '@/utils/validate-website';
 
 export type PostErrors = Partial<Record<keyof UploadFields, string>>;
 
@@ -33,6 +34,13 @@ export function validatePost(fields: UploadFields): PostErrors {
 
   if (!fields.placeType) {
     errors.placeType = 'Choose a place type.';
+  }
+
+  // The website is optional, so this only complains about one that's there and
+  // doesn't look right.
+  const websiteProblem = websiteError(fields.website);
+  if (websiteProblem !== '') {
+    errors.website = websiteProblem;
   }
 
   return errors;

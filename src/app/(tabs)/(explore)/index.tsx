@@ -8,12 +8,14 @@ import { PlaceCard } from '@/components/place-card';
 import { SearchFilterBar } from '@/components/search-filter-bar';
 import { SuggestionStrip } from '@/components/suggestion-strip';
 import { Button, Icon, SectionHeading } from '@/components/ui';
+import { useCitySearch } from '@/hooks/use-cities';
 import { useFilterOptions, usePlaces } from '@/hooks/use-places';
 import { useFollowingIds } from '@/hooks/use-follows';
 import { useSearchProfiles } from '@/hooks/use-profiles';
 import { useSession } from '@/hooks/use-session';
 import { hasFriendPost, mergeSearchResults, placesInSearchedCountry } from '@/lib/place-search';
 import type { Suggestion } from '@/lib/suggestions';
+import type { ProfileCity } from '@/services/profile-cities';
 import { colors, letterSpacing, lineHeight, spacing, TOP_BUFFER, type } from '@/theme';
 
 // Explore: the app's home screen. A row of tiles across the top, then one
@@ -27,6 +29,19 @@ import { colors, letterSpacing, lineHeight, spacing, TOP_BUFFER, type } from '@/
 // A tile is a theme like "Hikes in France", not just a city. What it stands
 // for is a set of CollectionRules, the same type collections use, which the
 // feed passes straight to usePlaces().
+
+// How many city suggestions to offer at once. Any more and they push the
+// places off the screen.
+const MAX_CITY_SUGGESTIONS = 5;
+
+// The cities whose name or country contains what's been typed, so "france"
+// offers Paris and Nice, and "par" offers Paris.
+function matchCities(cities: ProfileCity[], query: string): ProfileCity[] {
+  const text = query.trim().toLowerCase();
+  return cities.filter(
+    (city) => city.name.toLowerCase().includes(text) || city.country.toLowerCase().includes(text),
+  );
+}
 
 export default function ExploreScreen() {
   const { user } = useSession();
@@ -58,6 +73,9 @@ function SignedInExplore() {
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
   const [placeTypes, setPlaceTypes] = useState<string[]>([]);
   const [suitedFor, setSuitedFor] = useState<string[]>([]);
+  // The countries filter. Done here rather than in the query because the
+  // country is already on every place that comes back.
+  const [countries, setCountries] = useState<string[]>([]);
   const [onlyFriends, setOnlyFriends] = useState(false);
   const filterOptions = useFilterOptions();
 
@@ -69,6 +87,11 @@ function SignedInExplore() {
   const people = useSearchProfiles(query).data;
   const searching = query.trim().length >= 2;
 
+  // Every city, fetched once and kept, so the suggestions under the search box
+  // appear as you type without asking the server again on every letter.
+  const allCities = useCitySearch('').data ?? [];
+  const citySuggestions = searching ? matchCities(allCities, query).slice(0, MAX_CITY_SUGGESTIONS) : [];
+
   // "friends' posts": only places that someone the signed-in user follows has reviewed.
   const { user } = useSession();
   const followingIds = useFollowingIds(user?.id).data;
@@ -79,10 +102,13 @@ function SignedInExplore() {
       places.data,
       placesInSearchedCountry(withoutText.data ?? [], query),
     );
-    if (!onlyFriends) return found;
+    // Keep only the chosen countries, if any are on.
+    const inCountry =
+      countries.length === 0 ? found : found.filter((place) => countries.includes(place.country));
+    if (!onlyFriends) return inCountry;
     const friends = new Set(followingIds ?? []);
-    return found.filter((place) => hasFriendPost(place, friends));
-  }, [places.data, withoutText.data, query, onlyFriends, followingIds]);
+    return inCountry.filter((place) => hasFriendPost(place, friends));
+  }, [places.data, withoutText.data, query, countries, onlyFriends, followingIds]);
 
   // Pull to refresh. A local flag, because isRefetching is also true during
   // background refetches (docs/data-layer.md, "Showing states").
@@ -98,6 +124,7 @@ function SignedInExplore() {
     setSuggestion(null);
     setPlaceTypes([]);
     setSuitedFor([]);
+    setCountries([]);
     setOnlyFriends(false);
   }
 
@@ -120,6 +147,9 @@ function SignedInExplore() {
           onChangeSuitedFor={setSuitedFor}
           placeTypeOptions={filterOptions.placeTypes}
           suitedForOptions={filterOptions.suitedFor}
+          countries={countries}
+          onChangeCountries={setCountries}
+          countryOptions={filterOptions.countries}
           onlyFriends={onlyFriends}
           onChangeOnlyFriends={setOnlyFriends}
         />
@@ -144,6 +174,33 @@ function SignedInExplore() {
           // whole time.
           ListHeaderComponent={
             <View style={styles.listHeader}>
+              {/* Cities you might mean. Tapping one puts its name in the search
+                  box, which filters the places below to that city. */}
+              {citySuggestions.length > 0 && (
+                <View style={styles.people}>
+                  <SectionHeading>Cities</SectionHeading>
+                  {citySuggestions.map((city) => (
+                    <Pressable
+                      key={city.id}
+                      style={({ pressed }) => [styles.person, pressed && styles.pressed]}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Search ${city.name}, ${city.country}`}
+                      onPress={() => setQuery(city.name)}
+                    >
+                      <Icon name="map" size={20} color={colors.textMuted} />
+                      <View style={styles.personText}>
+                        <Text style={styles.personName} numberOfLines={1}>
+                          {city.name}
+                        </Text>
+                        <Text style={styles.personUsername} numberOfLines={1}>
+                          {city.country}
+                        </Text>
+                      </View>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+
               {searching && people && people.length > 0 && (
                 <View style={styles.people}>
                   <SectionHeading>People</SectionHeading>
@@ -216,8 +273,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
   },
   // Title, then 16pt to the search field. The bar brings its own page margins.
+  // The extra space on top is on top of the screen's TOP_BUFFER, so the big
+  // title isn't crowded up against the status bar.
   header: {
     gap: spacing.lg,
+    paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
   },
   title: {

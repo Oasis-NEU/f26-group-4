@@ -109,13 +109,15 @@ const styles = StyleSheet.create({
     fontSize: type.tiny,
     lineHeight: 14,
   },
+  // Square rather than a tall strip, so it reads as a photo stuck on the tile.
   image: {
-    width: 100,
-    height: '100%',
+    width: 108,
+    height: 108,
     borderRadius: radius.card,
   },
   imageCompact: {
     width: 56,
+    height: 56,
     borderRadius: radius.image,
   },
 });

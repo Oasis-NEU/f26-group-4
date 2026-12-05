@@ -1,9 +1,12 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
 
 import { borderWidth, colors, radius, spacing, type } from '@/theme';
+import { capitalize } from '@/utils/capitalize';
 import { getTagEmoji } from '@/utils/tag-emoji';
 
 // One pill in a filter row: "All", "Switzerland", "cafe".
+// Tags are stored lower case, so the label is capitalised for showing: "cafe"
+// is drawn as "Cafe". Pass the label as it's stored and let this do it.
 // Grey when it's off, solid black when it's on.
 //
 // Why black and not a brand colour: in this design system colour means
@@ -39,7 +42,7 @@ export function FilterPill({ label, selected, onPress, surface = false }: Filter
       {/* The text has to change too -- black on black can't be read. */}
       <Text style={[styles.text, selected && styles.textSelected]}>
         {emoji !== '' ? emoji + ' ' : ''}
-        {label}
+        {capitalize(label)}
       </Text>
     </Pressable>
   );

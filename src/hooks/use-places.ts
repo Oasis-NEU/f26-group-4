@@ -4,6 +4,7 @@ import { keepPreviousData, queryOptions, skipToken, useQuery } from '@tanstack/r
 import { queryKeys } from '@/lib/query-keys';
 import { buildSuggestions } from '@/lib/suggestions';
 import { getPlace, getPlaces, getPlacesByIds, getPlaceTypes, getSuitedForTags, type PlaceFilters } from '@/services/places';
+import type { Place } from '@/types/place';
 
 // Places that match the filters. While new results load, the old ones stay on
 // screen instead of a spinner.
@@ -56,10 +57,30 @@ const suitedForQuery = queryOptions({
   staleTime: Infinity,
 });
 
+// Every country that has at least one place in it, A to Z. There's no table of
+// countries, so this reads the ones the places themselves are in -- the same
+// unfiltered list the Explore tiles use, so asking for it twice costs nothing.
+const countriesQuery = queryOptions({
+  queryKey: queryKeys.places.list({}),
+  queryFn: () => getPlaces({}),
+  select: (places: Place[]) => {
+    const names = new Set<string>();
+    for (const place of places) {
+      if (place.country) names.add(place.country);
+    }
+    return [...names].sort();
+  },
+});
+
 // The options for the filter pills on Feed, Map and Explore. Empty until they
 // load; the page still works without them.
-export function useFilterOptions(): { placeTypes: string[]; suitedFor: string[] } {
+export function useFilterOptions(): { placeTypes: string[]; suitedFor: string[]; countries: string[] } {
   const placeTypes = useQuery(placeTypesQuery);
   const suitedFor = useQuery(suitedForQuery);
-  return { placeTypes: placeTypes.data ?? [], suitedFor: suitedFor.data ?? [] };
+  const countries = useQuery(countriesQuery);
+  return {
+    placeTypes: placeTypes.data ?? [],
+    suitedFor: suitedFor.data ?? [],
+    countries: countries.data ?? [],
+  };
 }

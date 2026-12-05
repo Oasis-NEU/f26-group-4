@@ -45,10 +45,12 @@ export const ICON_BUTTON_SIZE: Record<IconButtonVariant, number> = {
 };
 const ICON_SIZE: Record<IconButtonVariant, number> = { surface: 20, ice: 20, overlay: 16, floating: 20 };
 const FILL: Record<IconButtonVariant, string> = {
-  surface: colors.background,
+  // `card`, not `background`: these are white controls SITTING ON the page,
+  // so they stay white now the page itself is creme.
+  surface: colors.card,
   ice: colors.ice,
   overlay: colors.overlay,
-  floating: colors.background,
+  floating: colors.card,
 };
 const ICON_COLOR: Record<IconButtonVariant, string> = {
   surface: colors.text,
