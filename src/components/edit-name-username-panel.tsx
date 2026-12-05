@@ -8,7 +8,7 @@ import { colors, spacing } from '@/theme';
 
 // Name is 1-40 characters. Username is 3-24 characters (a-z, 0-9, _, .),
 // stored lowercase, and checked for availability ~0.5s after the user stops
-// typing (and again on Save, by the Edit profile screen itself).
+// typing (and again when the panel closes and Edit profile saves it).
 
 const USERNAME_PATTERN = /^[a-z0-9_.]{3,24}$/;
 const CHECK_DELAY_MS = 500;

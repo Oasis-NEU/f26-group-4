@@ -21,8 +21,9 @@ import { colors, letterSpacing, radius, spacing, type } from '@/theme';
 // interests...) is built on, so they share one look instead of seven slightly
 // different ones. The other sheets use it too: follow requests, the bell on
 // someone's profile, a post's ••• menu (ActionSheet) and Edit post. "Done"
-// just closes the panel -- it never saves; Save lives on the Edit profile
-// screen itself.
+// calls onClose, the same as tapping above the sheet or pulling it down. The
+// sheet itself never saves anything; on Edit profile, closing a panel is what
+// saves it (edit-profile.tsx, closePanel).
 //
 // The look: the warm canvas, like a page, with 22pt top corners and a heavy
 // 22pt title, so the white fields and pills inside it sit on paper the way

@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -25,12 +25,18 @@ import { borderWidth, colors, letterSpacing, lineHeight, radius, spacing, TOP_BU
 
 // Edit profile: a modal route (see _layout.tsx) styled like the profile
 // itself, with each part tappable. Tapping one opens a panel for just that
-// part; nothing saves until Save is tapped. It always edits the signed-in user's profile.
+// part, and closing the panel -- Done, a tap above it, pulling it down, or
+// picking a city -- saves what changed in it straight away, the way
+// Instagram's Edit profile does. There's no separate Save button: a Done that
+// only closed the panel and a Save that did the saving looked like two
+// buttons for the same thing, and people tapped Done and expected it to stick.
+// A line across the bottom says "Saving…" and then "Saved". It always edits
+// the signed-in user's profile.
 //
 // Laid out like the design's Upload modal (docs/design/screens.md, "Screens
 // without a reference"): the warm canvas, fields that look like the search
-// field (white, a hairline, round), tags as tag pills, and the one black
-// button -- Save -- across the bottom. The × at the top-left is Cancel.
+// field (white, a hairline, round) and tags as tag pills. The × at the
+// top-left closes it.
 
 type PanelName = 'cover' | 'photo' | 'nameUsername' | 'homeCity' | 'dreamTrip' | 'status' | 'bio' | 'interests';
 
@@ -143,13 +149,28 @@ export default function EditProfileScreen() {
   return <EditProfileForm profile={profile} />;
 }
 
+// Where saving has got to, for the line across the bottom. `canRetry` is false
+// when trying again wouldn't help (a username someone else has).
+type SaveState =
+  | { kind: 'idle' }
+  | { kind: 'saving' }
+  | { kind: 'saved' }
+  | { kind: 'failed'; message: string; canRetry: boolean };
+
 function EditProfileForm({ profile }: { profile: Profile }) {
-  // The edits so far. Only Save sends them.
+  // The profile as it looks on screen: each panel changes it as you edit.
   const [draft, setDraft] = useState<Profile>(profile);
   const [openPanel, setOpenPanel] = useState<PanelName | null>(null);
   const [isDiscardOpen, setIsDiscardOpen] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
+  const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
+  // The save runs when a panel closes, which is sometimes the same tap that
+  // made the change (picking a city calls onSelect and then onClose), before
+  // `draft` has caught up -- so the save works from these, which are always
+  // current. Only event handlers and the save itself touch them.
+  const latestDraft = useRef(profile);
+  const lastSaved = useRef(profile); // what the database has, as far as this screen knows
+  const isSaving = useRef(false);
+  const saveAgain = useRef(false);
   const homeCity = useProfileCity(draft.homeCityId).data ?? null;
   const dreamTripCity = useProfileCity(draft.dreamTripCityId).data ?? null;
   const updateProfile = useUpdateProfile();
@@ -163,8 +184,6 @@ function EditProfileForm({ profile }: { profile: Profile }) {
       everyone: { country: true, city: false, dates: false },
     },
   };
-  const hasChanges = JSON.stringify(profile) !== JSON.stringify(draft);
-  const canSave = hasChanges && isDraftValid(draft) && !isSaving;
   const showsCover = hasVisibleCover(
     draft.coverMode,
     draft.coverImage,
@@ -174,7 +193,8 @@ function EditProfileForm({ profile }: { profile: Profile }) {
   );
 
   function updateDraft(changes: Partial<Profile>) {
-    setDraft((current) => ({ ...current, ...changes }));
+    latestDraft.current = { ...latestDraft.current, ...changes };
+    setDraft(latestDraft.current);
   }
 
   // If the banner is a dream trip photo, a new dream trip city makes it a
@@ -185,37 +205,82 @@ function EditProfileForm({ profile }: { profile: Profile }) {
   // this: it re-resolves its city's photo by itself, without leaving "auto".
   function handleDreamTripSelect(city: ProfileCity) {
     updateDraft(
-      draft.coverIsDreamTrip ? { dreamTripCityId: city.id, coverImage: undefined } : { dreamTripCityId: city.id },
+      latestDraft.current.coverIsDreamTrip
+        ? { dreamTripCityId: city.id, coverImage: undefined }
+        : { dreamTripCityId: city.id },
     );
   }
 
+  // Closing a panel, however it's closed, saves what changed in it. A name or
+  // username that can't be saved (empty, or characters usernames can't have)
+  // goes back to what it was, so it doesn't hold up the rest -- the panel
+  // already said what was wrong with it.
+  function closePanel() {
+    setOpenPanel(null);
+    if (!isDraftValid(latestDraft.current)) {
+      updateDraft({ name: lastSaved.current.name, username: lastSaved.current.username });
+    }
+    if (isDraftValid(latestDraft.current)) void saveChanges();
+  }
+
+  // Saves whatever has changed since the last save. One at a time: a panel
+  // closed while a save is still going waits for it, then saves its own change.
+  async function saveChanges() {
+    if (isSaving.current) {
+      saveAgain.current = true;
+      return;
+    }
+    let target = latestDraft.current;
+    if (Object.keys(diffProfile(lastSaved.current, target)).length === 0) return;
+
+    isSaving.current = true;
+    setSaveState({ kind: 'saving' });
+    let succeeded = false;
+    try {
+      // The panel checks the username as you type; this catches one that's
+      // taken anyway (Done was quicker than the check, or someone got it
+      // first). It keeps the old username and saves everything else, rather
+      // than reopening the panel -- closing that again would reopen it again.
+      let takenUsername: string | null = null;
+      const oldUsername = lastSaved.current.username;
+      if (target.username !== oldUsername && !(await checkUsername(target.username))) {
+        takenUsername = target.username;
+        target = { ...target, username: oldUsername };
+        if (latestDraft.current.username === takenUsername) updateDraft({ username: oldUsername });
+      }
+
+      const changes = diffProfile(lastSaved.current, target);
+      if (Object.keys(changes).length > 0) await updateProfile.mutateAsync(changes);
+      // What was sent, not what the database sends back: a photo still on
+      // screen from the phone would otherwise look changed and upload again.
+      lastSaved.current = target;
+      succeeded = true;
+      setSaveState(
+        takenUsername
+          ? { kind: 'failed', message: `@${takenUsername} is taken, so your username didn't change.`, canRetry: false }
+          : { kind: 'saved' },
+      );
+    } catch {
+      setSaveState({ kind: 'failed', message: "Couldn't save your changes.", canRetry: true });
+    } finally {
+      isSaving.current = false;
+    }
+
+    // Another panel closed while this was saving: save its change now. After
+    // a failure, "Try again" (or the next panel closing) saves everything.
+    const another = saveAgain.current;
+    saveAgain.current = false;
+    if (succeeded && another) void saveChanges();
+  }
+
+  // Closing while a save is still going is fine -- it finishes by itself.
+  // Only changes that failed to save need asking about.
   function handleCancel() {
-    if (hasChanges) {
+    const unsaved = JSON.stringify(latestDraft.current) !== JSON.stringify(lastSaved.current);
+    if (saveState.kind === 'failed' && unsaved) {
       setIsDiscardOpen(true);
     } else {
       backToProfile();
-    }
-  }
-
-  async function handleSave() {
-    if (!canSave) return;
-    setIsSaving(true);
-    setSaveError('');
-
-    try {
-      const available = await checkUsername(draft.username);
-      if (!available) {
-        setSaveError(`@${draft.username} is taken. Try another.`);
-        setIsSaving(false);
-        setOpenPanel('nameUsername');
-        return;
-      }
-
-      await updateProfile.mutateAsync(diffProfile(profile, draft));
-      backToProfile();
-    } catch {
-      setSaveError("Couldn't save your changes. Try again.");
-      setIsSaving(false);
     }
   }
 
@@ -223,7 +288,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
   const everyonePreview = formatStatusText(trimStatus(status, status.sharing.everyone));
 
   return (
-    // Both edges: the top for the header, the bottom so Save clears the home indicator.
+    // Both edges: the top for the header, the bottom so the save line clears the home indicator.
     <SafeAreaView style={styles.screen} edges={['top', 'bottom']}>
       <View style={styles.topBar}>
         <IconButton name="close" variant="surface" accessibilityLabel="Cancel" onPress={handleCancel} />
@@ -352,19 +417,27 @@ function EditProfileForm({ profile }: { profile: Profile }) {
             </View>
           </Pressable>
 
-          {!!saveError && <Text style={styles.saveError}>{saveError}</Text>}
         </View>
       </ScrollView>
 
-      {/* The one black button on the screen, across the bottom. Faded until
-          something has changed and everything is valid. */}
-      <View style={styles.bottomBar}>
-        <Button label={isSaving ? 'Saving…' : 'Save'} size="large" align="stretch" disabled={!canSave} onPress={handleSave} />
-      </View>
+      {/* Where Save used to be: how the last save went. Nothing until the
+          first panel closes with a change in it. */}
+      {saveState.kind !== 'idle' && (
+        <View style={styles.saveStatus} accessibilityLiveRegion="polite">
+          {saveState.kind === 'failed' ? (
+            <>
+              <Text style={[styles.saveStatusText, styles.saveStatusError]}>{saveState.message}</Text>
+              {saveState.canRetry && <Button label="Try again" variant="link" onPress={() => void saveChanges()} />}
+            </>
+          ) : (
+            <Text style={styles.saveStatusText}>{saveState.kind === 'saving' ? 'Saving…' : 'Saved'}</Text>
+          )}
+        </View>
+      )}
 
       <EditCoverPanel
         visible={openPanel === 'cover'}
-        onClose={() => setOpenPanel(null)}
+        onClose={closePanel}
         coverMode={draft.coverMode}
         coverImage={draft.coverImage}
         coverIsDreamTrip={draft.coverIsDreamTrip}
@@ -375,7 +448,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
 
       <EditPhotoPanel
         visible={openPanel === 'photo'}
-        onClose={() => setOpenPanel(null)}
+        onClose={closePanel}
         name={draft.name}
         username={draft.username}
         userId={draft.id}
@@ -387,7 +460,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
 
       <EditNameUsernamePanel
         visible={openPanel === 'nameUsername'}
-        onClose={() => setOpenPanel(null)}
+        onClose={closePanel}
         name={draft.name}
         username={draft.username}
         onChange={(name, username) => updateDraft({ name, username })}
@@ -398,7 +471,7 @@ function EditProfileForm({ profile }: { profile: Profile }) {
         title="Lives in"
         selectedCityId={draft.homeCityId}
         onSelect={(city) => updateDraft({ homeCityId: city.id })}
-        onClose={() => setOpenPanel(null)}
+        onClose={closePanel}
       />
 
       <EditCityPanel
@@ -407,26 +480,26 @@ function EditProfileForm({ profile }: { profile: Profile }) {
         addLabel="Add trip"
         selectedCityId={draft.dreamTripCityId}
         onSelect={handleDreamTripSelect}
-        onClose={() => setOpenPanel(null)}
+        onClose={closePanel}
       />
 
       <EditStatusPanel
         visible={openPanel === 'status'}
-        onClose={() => setOpenPanel(null)}
+        onClose={closePanel}
         status={status}
         onChange={(next) => updateDraft({ status: next })}
       />
 
       <EditBioPanel
         visible={openPanel === 'bio'}
-        onClose={() => setOpenPanel(null)}
+        onClose={closePanel}
         bio={draft.bio ?? ''}
         onChange={(bio) => updateDraft({ bio })}
       />
 
       <EditInterestsPanel
         visible={openPanel === 'interests'}
-        onClose={() => setOpenPanel(null)}
+        onClose={closePanel}
         userId={draft.id}
         selectedIds={draft.interestIds}
         onChange={(interestIds) => updateDraft({ interestIds })}
@@ -596,14 +669,25 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginTop: spacing.xs,
   },
-  saveError: {
+  // A quiet line across the bottom, where Save used to be: grey words while
+  // saving and once saved, the darkened pink (the design has no red) and a
+  // "Try again" link if it didn't save.
+  saveStatus: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.page,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.canvas,
+  },
+  saveStatusText: {
     fontSize: type.label,
-    color: colors.roseText,
+    color: colors.textMuted,
     textAlign: 'center',
   },
-  bottomBar: {
-    paddingHorizontal: spacing.page,
-    paddingVertical: spacing.sm,
-    backgroundColor: colors.canvas,
+  saveStatusError: {
+    color: colors.roseText,
   },
 });
