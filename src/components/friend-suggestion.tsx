@@ -10,6 +10,12 @@ import type { Profile } from '@/types/profile';
 // One suggested friend in the Profile page's horizontal "Suggested friends" row:
 // a white card on the canvas with their avatar, their name, a reason line
 // (e.g. "4 mutuals", "Also in Lisbon"), and an Add button.
+//
+// The card is a plain box with two separate buttons in it: the top part
+// (avatar, name, reason) opens their profile, and Add sits under it. Add
+// isn't inside the profile button because a button can't hold another
+// button: on the web React reports it as an error, and screen readers treat
+// the outer button as one thing, so they can skip the Add inside it.
 
 type FriendSuggestionProps = {
   profile: Profile; // the suggested person
@@ -20,32 +26,34 @@ type FriendSuggestionProps = {
 
 export function FriendSuggestion({ profile, reason, onPress, onAddPress }: FriendSuggestionProps) {
   return (
-    <Pressable
-      style={styles.card}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${profile.name}'s profile${reason ? `, ${reason}` : ''}`}
-    >
-      <Avatar
-        name={profile.name}
-        username={profile.username}
-        uri={profile.profilePicture}
-        userId={profile.id}
-        avatarHue={profile.avatarHue}
-        size={56}
-      />
-      <Text style={styles.name} numberOfLines={1}>
-        {profile.name}
-      </Text>
-      {/* A space when there's no reason, so every card is the same height and
-          the Add buttons line up across the row. */}
-      <Text style={styles.reason} numberOfLines={1}>
-        {reason ?? ' '}
-      </Text>
+    <View style={styles.card}>
+      <Pressable
+        style={styles.person}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`${profile.name}'s profile${reason ? `, ${reason}` : ''}`}
+      >
+        <Avatar
+          name={profile.name}
+          username={profile.username}
+          uri={profile.profilePicture}
+          userId={profile.id}
+          avatarHue={profile.avatarHue}
+          size={56}
+        />
+        <Text style={styles.name} numberOfLines={1}>
+          {profile.name}
+        </Text>
+        {/* A space when there's no reason, so every card is the same height and
+            the Add buttons line up across the row. */}
+        <Text style={styles.reason} numberOfLines={1}>
+          {reason ?? ' '}
+        </Text>
+      </Pressable>
       <View style={styles.addButton}>
         <Button label="Add" variant="secondary" align="stretch" onPress={onAddPress} />
       </View>
-    </Pressable>
+    </View>
   );
 }
 
@@ -60,13 +68,22 @@ export function FriendSuggestion({ profile, reason, onPress, onAddPress }: Frien
 // than putting a hex code back in here.
 // ---------------------------------------------------------------------------
 const styles = StyleSheet.create({
+  // The card's top and side padding sits on the profile button instead of the
+  // card, so the whole card above Add, edges included, opens the profile.
+  // The spacing adds up to the same as before: Add is the card's gap plus its
+  // own margin below the reason line, and as wide as the padded card.
   card: {
     width: 132,
-    alignItems: 'center',
     gap: spacing.xs,
-    padding: spacing.md,
+    paddingBottom: spacing.md,
     borderRadius: radius.photoCard,
     backgroundColor: colors.card,
+  },
+  person: {
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingTop: spacing.md,
+    paddingHorizontal: spacing.md,
   },
   name: {
     marginTop: spacing.xs,
@@ -81,7 +98,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   addButton: {
-    alignSelf: 'stretch',
     marginTop: spacing.sm,
+    marginHorizontal: spacing.md,
   },
 });
