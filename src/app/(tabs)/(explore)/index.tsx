@@ -15,7 +15,7 @@ import { useSearchProfiles } from '@/hooks/use-profiles';
 import { useSession } from '@/hooks/use-session';
 import { hasFriendPost, mergeSearchResults, placesInSearchedCountry } from '@/lib/place-search';
 import type { Suggestion } from '@/lib/suggestions';
-import type { ProfileCity } from '@/services/profile-cities';
+import { matchCities } from '@/utils/match-cities';
 import { colors, letterSpacing, lineHeight, spacing, TOP_BUFFER, type } from '@/theme';
 
 // Explore: the app's home screen. A row of tiles across the top, then one
@@ -33,15 +33,6 @@ import { colors, letterSpacing, lineHeight, spacing, TOP_BUFFER, type } from '@/
 // How many city suggestions to offer at once. Any more and they push the
 // places off the screen.
 const MAX_CITY_SUGGESTIONS = 5;
-
-// The cities whose name or country contains what's been typed, so "france"
-// offers Paris and Nice, and "par" offers Paris.
-function matchCities(cities: ProfileCity[], query: string): ProfileCity[] {
-  const text = query.trim().toLowerCase();
-  return cities.filter(
-    (city) => city.name.toLowerCase().includes(text) || city.country.toLowerCase().includes(text),
-  );
-}
 
 export default function ExploreScreen() {
   const { user } = useSession();

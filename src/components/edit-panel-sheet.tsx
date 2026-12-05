@@ -43,6 +43,11 @@ type EditPanelSheetProps = {
   headerContent?: ReactNode;
   doneDisabled?: boolean;
   showDone?: boolean;
+  // Always open at its full size, instead of shrinking to fit what's inside.
+  // For a panel with a SEARCHABLE LIST in it: without this the sheet is as
+  // tall as its results, so it jumps up and down the screen as you type and
+  // the row you were about to tap has moved by the time you reach it.
+  fillHeight?: boolean;
   // Called once the sheet has finished sliding away -- on iPhone and the web
   // only, since React Native doesn't report it on Android (Modal's onDismiss).
   // A sheet that opens another pop-up waits for this (see ActionSheet).
@@ -62,6 +67,7 @@ export function EditPanelSheet({
   headerContent,
   doneDisabled = false,
   showDone = true,
+  fillHeight = false,
   onDismiss,
 }: EditPanelSheetProps) {
   const insets = useSafeAreaInsets();
@@ -111,6 +117,19 @@ export function EditPanelSheet({
   // Opened out: the whole screen but the status bar and a strip of backdrop.
   const expandedHeight = windowHeight - insets.top - spacing.xl;
 
+  // Closed up: 85% of the SCREEN.
+  //
+  // This used to be `maxHeight: '85%'` in the stylesheet, and it was wrong in a
+  // way that broke the sheet. A percentage is measured against the parent, and
+  // the parent here is the KeyboardSafeView, which is deliberately fill={false}
+  // -- so it has no height of its own, it's as tall as whatever's inside it.
+  // The sheet asked for 85% of its parent, the parent asked for the height of
+  // the sheet, and the answer came out as 85% of the CONTENT: a sheet taller
+  // than the screen, hanging off the bottom with its last row out of reach,
+  // and no backdrop left to tap to get out of it. Measuring the window
+  // directly is the fix.
+  const collapsedHeight = Math.round(windowHeight * 0.85);
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} onDismiss={onDismiss}>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
@@ -121,7 +140,11 @@ export function EditPanelSheet({
       <Animated.View
         style={[
           styles.sheet,
-          isExpanded && { height: expandedHeight, maxHeight: expandedHeight },
+          isExpanded
+            ? { height: expandedHeight, maxHeight: expandedHeight }
+            : fillHeight
+              ? { height: collapsedHeight, maxHeight: collapsedHeight }
+              : { maxHeight: collapsedHeight },
           { paddingBottom: spacing.lg + insets.bottom, transform: [{ translateY: dragY }] },
         ]}
       >
@@ -166,7 +189,6 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: radius.photoCard,
     borderTopRightRadius: radius.photoCard,
     paddingHorizontal: spacing.page,
-    maxHeight: '85%',
   },
   // A taller strip than the bar itself, so it's easy to catch.
   handleArea: {

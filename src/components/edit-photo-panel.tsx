@@ -53,6 +53,18 @@ export function EditPhotoPanel({
   const [isColorExpanded, setIsColorExpanded] = useState(false);
   const [sliderWidth, setSliderWidth] = useState(0);
 
+  // Closing the panel clears the warning line and folds the colour picker back
+  // up. Without this, "Please allow camera access" was still sitting there the
+  // next time the panel opened, long after it stopped being true.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (!visible) {
+      setMessage('');
+      setIsColorExpanded(false);
+    }
+  }
+
   async function takePhoto() {
     setMessage('');
     const permission = await ImagePicker.requestCameraPermissionsAsync();

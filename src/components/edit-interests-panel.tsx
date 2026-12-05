@@ -51,6 +51,19 @@ export function EditInterestsPanel({ visible, onClose, userId, selectedIds, onCh
   const [query, setQuery] = useState('');
   const [error, setError] = useState('');
 
+  // Closing the panel forgets what was typed. Without this you close it,
+  // reopen it, and you're looking at last time's search with no clue why half
+  // the interests are missing. Checked while it renders rather than in an
+  // effect, so the box is already empty the moment it opens.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (!visible) {
+      setQuery('');
+      setError('');
+    }
+  }
+
   // "Popular" and "From your posts" only load while the panel is open.
   const popular = usePopularInterests(20, visible).data ?? NO_INTERESTS;
   const suggested = useSuggestedInterests(visible).data ?? NO_INTERESTS;
@@ -121,7 +134,9 @@ export function EditInterestsPanel({ visible, onClose, userId, selectedIds, onCh
   }
 
   return (
-    <EditPanelSheet visible={visible} title="Interests" onClose={onClose}>
+    // fillHeight: this one searches too, so it keeps its size as the results
+    // change instead of jumping about under your finger.
+    <EditPanelSheet visible={visible} title="Interests" onClose={onClose} fillHeight>
       <Text style={styles.counter}>
         {selectedIds.length} of {MAX_INTERESTS} picked
       </Text>

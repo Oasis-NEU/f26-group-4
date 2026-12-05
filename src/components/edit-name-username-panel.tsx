@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput } from 'react-native';
 
 import { EditPanelSheet } from '@/components/edit-panel-sheet';
@@ -24,37 +24,44 @@ type EditNameUsernamePanelProps = {
 };
 
 export function EditNameUsernamePanel({ visible, onClose, name, username, onChange }: EditNameUsernamePanelProps) {
-  const [availability, setAvailability] = useState<AvailabilityState>('idle');
+  // The last answer we got back, and WHICH username it was about. Keeping the
+  // name next to the answer is what stops a slow reply about an old username
+  // being shown next to the new one: type "sam", then quickly "samantha", and
+  // the answer for "sam" arrives last. Comparing the names makes that answer
+  // obviously stale, so it's ignored.
+  const [checked, setChecked] = useState<{ username: string; available: boolean } | null>(null);
   const checkUsername = useCheckUsername();
-  const checkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const usernameFormatError =
     username.length > 0 && !USERNAME_PATTERN.test(username)
       ? 'Usernames are 3-24 characters: letters, numbers, _ and . only.'
       : null;
 
-  useEffect(() => {
-    if (checkTimer.current) clearTimeout(checkTimer.current);
-
-    if (!username || usernameFormatError) {
-      checkTimer.current = setTimeout(() => setAvailability('idle'), 0);
-      return () => {
-        if (checkTimer.current) clearTimeout(checkTimer.current);
-      };
+  // Worked out as it draws rather than kept in state, so it can never fall out
+  // of step with what's in the box.
+  let availability: AvailabilityState = 'idle';
+  if (username && !usernameFormatError) {
+    if (checked?.username === username) {
+      availability = checked.available ? 'available' : 'taken';
+    } else {
+      availability = 'checking';
     }
+  }
 
-    const checkingTimer = setTimeout(() => setAvailability('checking'), 0);
-    checkTimer.current = setTimeout(() => {
+  // Ask the server a short while after the typing stops, so a name isn't
+  // checked once per letter.
+  useEffect(() => {
+    if (!username || !USERNAME_PATTERN.test(username)) return;
+
+    const timer = setTimeout(() => {
       // Your own current username counts as available.
-      checkUsername(username).then((available) => {
-        setAvailability(available ? 'available' : 'taken');
-      });
+      checkUsername(username)
+        .then((available) => setChecked({ username, available }))
+        // Couldn't ask. Say nothing rather than guess -- Save checks again.
+        .catch(() => {});
     }, CHECK_DELAY_MS);
 
-    return () => {
-      clearTimeout(checkingTimer);
-      if (checkTimer.current) clearTimeout(checkTimer.current);
-    };
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- re-run only when the username text itself changes
   }, [username]);
 

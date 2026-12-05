@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Keyboard, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { OnboardingDropdown } from '@/components/onboarding-dropdown';
 import { COUNTRIES } from '@/lib/countries';
@@ -9,6 +9,7 @@ import { textFieldStyles } from '@/components/text-field-styles';
 import { Button, Icon, SearchField } from '@/components/ui';
 import { useAddProfileCity, useCitySearch } from '@/hooks/use-cities';
 import type { ProfileCity } from '@/services/profile-cities';
+import { matchCities } from '@/utils/match-cities';
 
 // Reused for both "Lives in" and "Dream trip" -- picked from the city list, not
 // typed freely, because there's more than one city with a given name (e.g. more
@@ -35,9 +36,11 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
   const [isAdding, setIsAdding] = useState(false);
   const [cityName, setCityName] = useState('');
   const [country, setCountry] = useState('');
-  // Every city when the box is empty; the list is small and cached.
-  const citySearch = useCitySearch(query);
-  const results = citySearch.data ?? [];
+  // The whole city list, fetched ONCE and kept. The matching happens here as
+  // you type, so the results change with the keystroke instead of a round trip
+  // later (see src/utils/match-cities.ts).
+  const citySearch = useCitySearch('');
+  const results = matchCities(citySearch.data ?? [], query);
   const addCity = useAddProfileCity();
 
   const trimmedName = cityName.trim();
@@ -75,7 +78,8 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
       visible={visible}
       title={title}
       onClose={closePanel}
-      showDone={false}
+      // A searchable list: the sheet keeps its size as the results change.
+      fillHeight
       headerContent={
         <View style={styles.headerContent}>
           {/* 'words', because a city that isn't listed gets added under
@@ -121,11 +125,14 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
       }
     >
       {!isAdding && (
-        <FlatList
-          data={results}
-          keyExtractor={(city) => city.id}
-          scrollEnabled={false}
-          ListEmptyComponent={
+        // A plain list of rows rather than a FlatList. A FlatList inside the
+        // sheet's ScrollView is a scrolling list inside a scrolling list,
+        // which React Native tells you not to do -- it only renders the first
+        // handful of rows and never fills in the rest as you scroll, because
+        // it never sees a scroll of its own. There are a few dozen cities, so
+        // drawing them all costs nothing.
+        <View>
+          {results.length === 0 ? (
             citySearch.isPending ? (
               <Text style={styles.empty}>Loading destinations…</Text>
             ) : citySearch.isError ? (
@@ -135,22 +142,23 @@ export function EditCityPanel({ visible, title, selectedCityId, onSelect, onClos
             ) : (
               <Text style={styles.empty}>No matching destinations. Choose {addLabel.toLowerCase()} to enter one.</Text>
             )
-          }
-          renderItem={({ item }) => (
-            <Pressable
-              style={styles.row}
-              onPress={() => selectCity(item)}
-              accessibilityRole="button"
-              accessibilityLabel={`${item.name}, ${item.country}`}
-              accessibilityState={{ selected: item.id === selectedCityId }}
-            >
-              <Text style={styles.cityName}>{item.name}</Text>
-              <Text style={styles.cityCountry}>{item.country}</Text>
-              {item.id === selectedCityId && <Icon name="check" size={18} color={colors.text} />}
-            </Pressable>
+          ) : (
+            results.map((item) => (
+              <Pressable
+                key={item.id}
+                style={styles.row}
+                onPress={() => selectCity(item)}
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}, ${item.country}`}
+                accessibilityState={{ selected: item.id === selectedCityId }}
+              >
+                <Text style={styles.cityName}>{item.name}</Text>
+                <Text style={styles.cityCountry}>{item.country}</Text>
+                {item.id === selectedCityId && <Icon name="check" size={18} color={colors.text} />}
+              </Pressable>
+            ))
           )}
-        />
-
+        </View>
       )}
 
       {isAdding && (

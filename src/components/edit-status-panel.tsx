@@ -50,6 +50,26 @@ export function EditStatusPanel({ visible, onClose, status, onChange }: EditStat
   const [sharing, setSharing] = useState<Sharing>(status.sharing);
   const [isCityPickerOpen, setIsCityPickerOpen] = useState(false);
 
+  // Opening the panel reads the status again, instead of showing whatever was
+  // left in these boxes last time. Without this you could pick Traveling, close
+  // the panel without choosing a city (so nothing was kept -- see commit()),
+  // reopen it, and find Traveling still lit while the Status field on the page
+  // behind it said Home. Checked while it renders rather than in an effect, so
+  // it's already right the moment the panel appears.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (visible) {
+      setKind(status.kind);
+      setCity(status.kind !== 'home' ? status.city : undefined);
+      setCountry(status.kind !== 'home' ? status.country : undefined);
+      setUntil(status.kind === 'traveling' ? (status.until ?? '') : '');
+      setMonth(status.kind === 'planning' ? (status.month ?? '') : '');
+      setSharing(status.sharing);
+      setIsCityPickerOpen(false);
+    }
+  }
+
   // Composes and reports the new status, but only once there's a city chosen
   // for Traveling/Planning -- until then the panel just holds the pending
   // selection locally rather than reporting a half-finished status.

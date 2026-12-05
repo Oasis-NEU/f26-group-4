@@ -59,6 +59,18 @@ export function EditCoverPanel({
   const [isDreamTripOpen, setIsDreamTripOpen] = useState(false);
   const photos = useDestinationPhotos(dreamTripCityId, isDreamTripOpen);
 
+  // Closing the panel clears the warning line and folds the dream trip photos
+  // back up, so it opens the same way every time instead of part-way through
+  // whatever was happening last time.
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (visible !== wasVisible) {
+    setWasVisible(visible);
+    if (!visible) {
+      setMessage('');
+      setIsDreamTripOpen(false);
+    }
+  }
+
   async function pickImage() {
     setMessage('');
     try {
